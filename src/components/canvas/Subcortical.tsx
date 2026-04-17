@@ -74,7 +74,19 @@ export function Subcortical() {
     transparencyMode,
     regionActivations,
     highlightedTransmitter,
+    activeReceptor,
+    receptorData,
   } = useBrainStore();
+
+  // regionId → Hansen subcortex row index. Rebuilt when receptorData arrives.
+  const subcortexRowByRegionId = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!receptorData) return m;
+    receptorData.subcortex.regionIds.forEach((id, i) => {
+      if (id) m.set(id, i);
+    });
+    return m;
+  }, [receptorData]);
 
   const pieces = useMemo<SubcorticalPiece[]>(() => {
     const out: SubcorticalPiece[] = [];
@@ -130,16 +142,42 @@ export function Subcortical() {
     return out;
   }, [gltf]);
 
+  // Compute per-piece heatmap colour when a receptor is active. Uses the
+  // per-receptor min/max range from pet_receptors.json so each receptor
+  // normalises independently (raw PET units vary wildly across tracers).
+  const heatmapColorByIndex = useMemo(() => {
+    if (!activeReceptor || !receptorData) return null;
+    const values = receptorData.subcortex.values[activeReceptor];
+    const range = receptorData.subcortex.ranges[activeReceptor];
+    if (!values || !range) return null;
+    const span = Math.max(range.max - range.min, 1e-5);
+
+    const colors = new Map<number, THREE.Color>();
+    pieces.forEach((p, i) => {
+      if (!p.regionId) return;
+      const row = subcortexRowByRegionId.get(p.regionId);
+      if (row == null) return;
+      const t = Math.min(1, Math.max(0, (values[row] - range.min) / span));
+      colors.set(i, viridisColor(t));
+    });
+    return colors;
+  }, [activeReceptor, receptorData, pieces, subcortexRowByRegionId]);
+
   return (
     <group>
       {pieces.map((p, i) => {
         const region = p.regionId
           ? BRAIN_REGIONS.find((r) => r.id === p.regionId)
           : undefined;
+        // Tier A and Tier B are mutually exclusive — receptor heatmap wins
+        // because it carries real measured data. Tier A breathing pulse is
+        // suppressed while a receptor is active.
         const usesTransmitter = !!(
+          !activeReceptor &&
           highlightedTransmitter &&
           region?.neurotransmitters.includes(highlightedTransmitter)
         );
+        const heatColor = heatmapColorByIndex?.get(i) ?? null;
 
         return (
           <SubcorticalMesh
@@ -148,7 +186,10 @@ export function Subcortical() {
             isSelected={p.regionId !== null && selectedRegion?.id === p.regionId}
             isHovered={p.regionId !== null && hoveredRegion === p.regionId}
             usesTransmitter={usesTransmitter}
-            anyTransmitterHighlighted={highlightedTransmitter !== null}
+            anyTransmitterHighlighted={
+              !activeReceptor && highlightedTransmitter !== null
+            }
+            heatmapColor={heatColor}
             visibleLobes={visibleLobes}
             transparencyMode={transparencyMode}
             regionActivations={regionActivations}
@@ -168,6 +209,17 @@ export function Subcortical() {
   );
 }
 
+/** Viridis colormap, TS mirror of the shader approximation in BrainCortex. */
+function viridisColor(t: number): THREE.Color {
+  const c0 = [0.267, 0.005, 0.329];
+  const c1 = [0.129, 0.567, 0.551];
+  const c2 = [0.993, 0.906, 0.144];
+  const mix = (a: number[], b: number[], u: number) =>
+    a.map((x, i) => x * (1 - u) + b[i] * u);
+  const rgb = t < 0.5 ? mix(c0, c1, t * 2) : mix(c1, c2, (t - 0.5) * 2);
+  return new THREE.Color(rgb[0], rgb[1], rgb[2]);
+}
+
 interface MeshProps {
   piece: SubcorticalPiece;
   isSelected: boolean;
@@ -176,6 +228,9 @@ interface MeshProps {
   usesTransmitter: boolean;
   /** Some transmitter overlay is active (used to dim non-matching regions). */
   anyTransmitterHighlighted: boolean;
+  /** Viridis colour for this structure if a PET receptor is active. null
+   *  means fall back to the anatomical `piece.color`. */
+  heatmapColor: THREE.Color | null;
   visibleLobes: Set<string>;
   transparencyMode: boolean;
   regionActivations: Map<string, number>;
@@ -189,6 +244,7 @@ function SubcorticalMesh({
   isHovered,
   usesTransmitter,
   anyTransmitterHighlighted,
+  heatmapColor,
   visibleLobes,
   transparencyMode,
   regionActivations,
@@ -281,8 +337,11 @@ function SubcorticalMesh({
       }}
     >
       <meshPhysicalMaterial
-        color={piece.color}
-        emissive={piece.color}
+        // When a PET receptor is active, swap the structure's anatomical
+        // colour for the Viridis-mapped density. Emissive stays tied to the
+        // heatmap colour so the glow doesn't clash with the surface.
+        color={heatmapColor ?? piece.color}
+        emissive={heatmapColor ?? piece.color}
         emissiveIntensity={0.12}
         roughness={0.55}
         metalness={0.02}

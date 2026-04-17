@@ -69,6 +69,7 @@ Node   │ scripts/gifti-to-glb.mjs
 - ✅ InfoPanel ↔ DK 통합 (2026-04-17) — `resolveDkPick`이 real region / synthesized region 반환, `selectRegion`으로 패널 띄움. DK↔real 매핑은 일부 주요 영역만 큐레이션 (precentral, postcentral, pericalcarine 등)
 - ✅ 신경전달물질 브라우저 Tier A (2026-04-17) — 34개 catalog + class별 collapsible UI + breathing highlight. 피질은 건드리지 않고 피질하·뇌간 강조 [[neurotransmitter-atlas-research|상세]]
 - ✅ PET 수용체 밀도 heatmap Tier B (2026-04-17) — Hansen 2022 CSV 통합, 18 receptor, 피질 Viridis colormap overlay. 데이터 34.6KB, shader uniform 배열 + hemisphere 판정
+- ✅ Subcortex heatmap — Tier B 완성 (2026-04-17) — 15개 피질하 mesh에도 동일 Hansen density 적용. per-receptor 독립 normalize. Tier A/B mutex (receptor active 시 transmitter highlight 중지)
 
 우선순위 순 남은 작업:
 1. **Position quantize 추가 압축** — 현재 7.49MB → ~3MB. `<primitive object={scene}/>` 재구조화로 scene transform 보존 필요

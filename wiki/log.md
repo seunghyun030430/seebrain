@@ -90,6 +90,35 @@
 - 제품 UX 관점 비교군은 **BioDigital Human, 3D Brain, BrainFacts**
 - SeeBrain의 자연스러운 포지션은 **연구-grade atlas 근거 + 대중 친화적 웹 3D UX** 사이
 
+## [2026-04-17] feature | Subcortex heatmap — Tier B 완성 + Tier A/B mutex
+
+Tier B 2단계: 피질하 mesh에도 Hansen PET receptor density 적용. 이전 단계는 cortex 전용이었음.
+
+**구현**:
+- `Subcortical.tsx`에 `activeReceptor` / `receptorData` 구독 추가
+- `subcortexRowByRegionId` Map으로 regionId ↔ Hansen row index 매핑
+- `heatmapColorByIndex: Map<pieceIdx, Color>` useMemo로 모든 piece의 viridis color 선계산
+- 각 piece의 `<meshPhysicalMaterial>`에 `color={heatmapColor ?? piece.color}` 조건부 전달
+- TS `viridisColor(t)` 함수 추가 (shader viridis와 같은 3-stop mix 공식)
+- Per-receptor 독립 normalize (raw PET 단위가 tracer마다 다름 — 각자 min/max 로 scale)
+
+**Tier A / B mutex**:
+- Tier B `activeReceptor`가 active이면 Tier A `usesTransmitter` 계산 시 `false` 강제
+- Tier A의 dim 로직 `anyTransmitterHighlighted`도 B 활성 시 `false`
+- 근거: receptor heatmap은 실측 정량 데이터, transmitter highlight는 textbook 큐레이션 — 둘 다 보이면 evidence 클래스 혼재라 오해 유발
+
+**검증**:
+- **D1 receptor**: Caudate + Putamen이 노랑(노란 불꽃). Cerebellum, Thalamus 은 보라. ✓ 해부학적 정답 (선조체는 D1 최대 밀도 지역)
+- **MOR (μ-opioid)**: Thalamus + Amygdala 영역에 중간~높은 density. 선조체에도 있음. ✓ 논문 분포와 일치
+
+**파일**:
+- `src/components/canvas/Subcortical.tsx` — 주 작업지
+
+**남은 Tier B 개선 후보 (별도 세션)**:
+- Receptor legend에 percentile 표기 추가 (z-score 대신 "상위 N%" 같은 직관적 표현)
+- 현재 Viridis colormap은 shader(fragment)와 JS(subcortical) 두 군데 복제. 공용 함수로 통합 (또는 shader 쪽은 그대로 유지하고 TS만 헬퍼)
+- Subcortex hover 시 density 수치를 tooltip으로 표시
+
 ## [2026-04-17] feature | PET 수용체 밀도 heatmap (Tier B)
 
 [[neurotransmitter-atlas-research|리서치 synthesis]]의 Tier B 구현. Hansen 2022 PET receptor density를 피질 Viridis heatmap으로 overlay.

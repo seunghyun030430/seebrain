@@ -3,6 +3,7 @@ type: concept
 aka: [curvature coloring, sulcal shading, binary curv]
 updated: 2026-04-17
 tags: [shader, rendering, visualization]
+confidence: high
 ---
 
 # Brain Shading Techniques

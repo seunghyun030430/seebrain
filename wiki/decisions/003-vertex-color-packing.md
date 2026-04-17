@@ -3,6 +3,7 @@ type: decision
 id: D003
 status: accepted
 date: 2026-04-17
+updated: 2026-04-17
 ---
 
 # D003 · Vertex Color Packing — DK Color + Sulc Depth in `COLOR_0`

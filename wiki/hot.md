@@ -19,13 +19,14 @@ updated: 2026-04-17
 - **Meshopt 압축 적용 ✅**: 15.78MB → 7.49MB (2.1×). 시각 회귀 0. [[004-compression-plan|D004]]
 - **Cortex DK 픽킹 ✅**: 피질 클릭 → DK 영역 선택 + 하이라이트 + 한국어 라벨. `_region` attribute는 GLTFLoader가 소문자로 변환해서 읽음
 - **DK ↔ InfoPanel 통합 ✅**: DK 클릭이 real region으로 매핑되면 full InfoPanel, 없으면 synthesized region. DkHoverLabel은 hover 전용으로 축소
+- **DK_TO_REAL 확장 ✅**: 18 → 34 entries. 34 DK 파셀 중 30개가 authored region으로 매핑 (frontal pole·cuneus·lingual·LOC 등 추가). temporalpole만 synthesized 유지
 
 ## 미완 작업 (우선순위 순)
 
-1. Position quantize까지 적용해 추가 압축 (7.49MB → ~3MB). `<primitive object={scene}/>` 재구조화 필요
-2. 65 regions 데이터 정비 + DK 매핑 확장 (spinal_cord 제거, pallidum/accumbens 추가, DK_TO_REAL 테이블 더 채우기)
-3. 역방향 — ControlPanel 검색으로 region 선택 시 cortex도 하이라이트
-4. Cortex LOD (모바일용 fsaverage5 swap)
+1. Position quantize까지 적용해 추가 압축 (7.49MB → ~3MB). `<primitive object={scene}/>` 재구조화 필요. 상세 분석은 [[004-compression-plan|D004]] "Quantize가 왜 보류됐나"
+2. 역방향 — ControlPanel 검색으로 region 선택 시 cortex도 하이라이트 (`DK_TO_REAL` 확장으로 역방향 테이블 재료는 충분)
+3. Cortex LOD (모바일용 fsaverage5 swap)
+4. Connection 렌더 데이터를 DK 영역 기반으로 재구축
 
 ## 현재 파일 구조 (자주 건드리는 것)
 
@@ -33,7 +34,7 @@ updated: 2026-04-17
 - [[Subcortical|`src/components/canvas/Subcortical.tsx`]] — 피질하 17개 mesh primitive 개별 렌더
 - [[asset-pipeline|`scripts/gifti-to-glb.mjs`]] — Node 빌드 파이프 (fsaverage + DK + subcortical → brain.glb)
 - [[asset-pipeline|`scripts/extract-subcortical.py`]] — Python 단계 (Brainstorm mat → json)
-- `public/meshes/brain.glb` — 15.78MB, 현재 압축 전
+- `public/meshes/brain.glb` — 7.49MB, Meshopt 압축 적용됨 (원본 15.78MB)
 
 ## 주의사항 (재발 방지)
 

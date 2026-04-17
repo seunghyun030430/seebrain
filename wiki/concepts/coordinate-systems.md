@@ -3,6 +3,7 @@ type: concept
 aka: [coord systems, axis conventions, SCS, MNI RAS]
 updated: 2026-04-17
 tags: [coordinates, transforms]
+confidence: high
 ---
 
 # Coordinate Systems — 좌표계 정리

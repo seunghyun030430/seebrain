@@ -3,6 +3,7 @@ type: concept
 aka: [GIfTI, .gii]
 updated: 2026-04-17
 tags: [format, neuroimaging, parser]
+confidence: high
 ---
 
 # GIfTI Format

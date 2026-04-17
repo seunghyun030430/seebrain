@@ -3,6 +3,7 @@ type: decision
 id: D002
 status: accepted
 date: 2026-04-17
+updated: 2026-04-17
 ---
 
 # D002 · Coordinate Convention — MNI Direct + Z-Up

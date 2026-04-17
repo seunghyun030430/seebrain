@@ -70,10 +70,10 @@ Node   │ scripts/gifti-to-glb.mjs
 - ✅ 신경전달물질 브라우저 Tier A (2026-04-17) — 34개 catalog + class별 collapsible UI + breathing highlight. 피질은 건드리지 않고 피질하·뇌간 강조 [[neurotransmitter-atlas-research|상세]]
 - ✅ PET 수용체 밀도 heatmap Tier B (2026-04-17) — Hansen 2022 CSV 통합, 18 receptor, 피질 Viridis colormap overlay. 데이터 34.6KB, shader uniform 배열 + hemisphere 판정
 - ✅ Subcortex heatmap — Tier B 완성 (2026-04-17) — 15개 피질하 mesh에도 동일 Hansen density 적용. per-receptor 독립 normalize. Tier A/B mutex (receptor active 시 transmitter highlight 중지)
+- ✅ 83 region DB + DK 매핑 정비 (2026-04-17) — `brain-regions.ts` 엔트리 수 헤더 정합(83개), Brainstorm 피질하 8쌍 이미 매핑됨 확인. `DK_TO_REAL` 18 → 34 entries로 확장 (30/34 DK 파셀이 authored region으로 resolve). `Subcortical.tsx`의 pallidum/accumbens stale 주석 정리
 
 우선순위 순 남은 작업:
 1. **Position quantize 추가 압축** — 현재 7.49MB → ~3MB. `<primitive object={scene}/>` 재구조화로 scene transform 보존 필요
-2. **regions 데이터 정비** — 제거된 spinal_cord, 누락된 pallidum/accumbens 등 65 region DB 정비 + DK 36 영역과의 매핑 확장 (현재 ~8개만)
-3. **Cortex LOD** — 현재 fsaverage6 일괄. 멀리서는 fsaverage5(10k/반구) 교체로 모바일 대응
-4. **Connection 렌더 데이터 업데이트** — 기존 regions 기반 연결선을 DK 영역 기반으로 재구축
-5. **ControlPanel search → DK highlight** — 검색으로 region을 선택하면 cortex도 하이라이트되게 (역방향 매핑)
+2. **Cortex LOD** — 현재 fsaverage6 일괄. 멀리서는 fsaverage5(10k/반구) 교체로 모바일 대응
+3. **Connection 렌더 데이터 업데이트** — 기존 regions 기반 연결선을 DK 영역 기반으로 재구축
+4. **ControlPanel search → DK highlight** — 검색으로 region을 선택하면 cortex도 하이라이트되게 (역방향 매핑. `DK_TO_REAL`을 reverse해서 테이블 만들면 됨)

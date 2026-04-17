@@ -3,6 +3,7 @@ type: decision
 id: D001
 status: accepted
 date: 2026-04-17
+updated: 2026-04-17
 ---
 
 # D001 · Mesh Source — Procedural 껍질 → 실제 해부학 데이터

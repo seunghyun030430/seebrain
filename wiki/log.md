@@ -504,3 +504,48 @@ faces = faces[:, [0, 2, 1]]   # CW → CCW
 - 표현 방식 축은 **Workbench / Scalable Brain Atlas / BrainBrowser**
 - 제품 UX 축은 **BioDigital / 3D Brain / BrainFacts**
 - SeeBrain은 이 셋을 섞되, 특히 **MesoView와 ConnectionLines를 연구-grade 근거로 끌어올리는 것**이 중요
+
+## [2026-04-17] lint | 전체 wiki 건강 검진
+
+**수행**: `/wiki-lint` 전체 스코프. 97 entity + 6 concept + 4 decision + 7 synthesis + 2 source + 2 pipeline 페이지 점검.
+
+**발견 / 조치**:
+- 🔴 [[hot]] 36행 데이터 모순 — `brain.glb 15.78MB 압축 전`이 같은 파일 19행의 Meshopt 압축 적용 사실과 충돌. `7.49MB, Meshopt 압축 적용됨 (원본 15.78MB)`로 수정 + Quantize 미완 항목에 [[004-compression-plan|D004]] 링크 추가
+- 🟡 Decisions 001/002/003 `updated:` frontmatter 누락 — `updated: 2026-04-17` 추가
+- 🟡 Concepts 6개 (`brain-shading-techniques`, `coordinate-systems`, `freesurfer-annot-format`, `gifti-format`, `mesh-compression-options`, `neurochemical-entity-schema`) `confidence:` 필드 누락 — 전부 established 표준 기반이라 `confidence: high` 추가
+
+**정상 상태 확인**:
+- Orphan 페이지 0개 — 97 entity가 3 canon 허브(`neurotransmitter-canon-40`, `receptor-family-canon`, `neuron-type-canon`)를 통해 색인됨
+- 실제 wiki 내부 `[[wikilink]]` 끊어진 링크 0 (CLAUDE-WIKI·README 내 샘플 placeholder는 의도된 문서 예시)
+- inbox/ 비어있음, hot.md 당일 갱신
+- vertex·triangle·파일 크기 수치 8개 이상 페이지에 걸쳐 일치
+
+**이월 항목** (낮은 우선순위):
+- `log.md` 506줄 — 임계치 300 초과. `log-archive/` 분리 필요하면 별도 판단
+- 엔티티 간 양방향 `related:` frontmatter는 허브 스포크 패턴으로 갈음 중. 허브가 커지면 재점검
+
+## [2026-04-17] refactor | 83 region DB 정비 + DK 매핑 확장
+
+**발단**: [[hot|hot.md]] 미완 작업 2순위 "65 regions 데이터 정비 + DK 매핑 확장" 실행.
+
+**정비 결과**:
+- `brain-regions.ts` 헤더 주석 "86 Primary Brain Regions" → 실제 값 "83 Primary Brain Regions"로 교정 (hot.md/overview의 "65"도 과거 수치)
+- `spinal_cord` 제거 — 확인 결과 이미 없음 (과거 정비 완료 상태)
+- `pallidum` / `accumbens` 추가 — 확인 결과 `globus_pallidus_L/R`, `nucleus_accumbens_L/R`로 이미 존재하고 `gifti-to-glb.mjs`의 `SUBCORTICAL_ID_MAP`이 Brainstorm label을 올바르게 매핑 중. `Subcortical.tsx:260`의 stale 주석("haven't mapped into brain-regions.ts yet")만 정리
+
+**DK_TO_REAL 확장** (`src/data/dk-to-region.ts`):
+- 18 entries → 34 entries
+- 신규 매핑: caudalmiddlefrontal→premotor, rostralmiddlefrontal/superiorfrontal/frontalpole→prefrontal, paracentral→motor, parsorbitalis→ofc, superiorparietal→parietal_post, inferiorparietal→angular, posteriorcingulate/isthmuscingulate→cingulate, middletemporal/bankssts→sts, cuneus/lingual→v2, lateraloccipital→v5
+- R 엔트리는 해당 region이 실제로 존재하는 경우만 추가 (prefrontal·premotor·motor·somatosensory·ofc·auditory·fusiform·v1). Left-lateralized 기능 영역(broca, wernicke, angular, sts, it, entorhinal, parahippocampal, supramarginal, precuneus, cingulate, acc, insula, v2, v3, v4, v5)은 R 쪽에서 synthesized region으로 fall through
+
+**커버리지**:
+- DK 34 피질 파셀 중 30개가 authored region으로 resolve (좌/우 합치면 더 높은 커버리지)
+- 미매핑 잔여: `temporalpole` (BA38 — 적합한 functional region 없음). `unknown`·`corpuscallosum`은 picking 단계에서 제외됨
+
+**검증**: `npx tsc --noEmit` 통과. 시각 회귀는 다음 dev 실행에서 확인 예정
+
+**영향받는 파일**:
+- `src/data/dk-to-region.ts` — 매핑 테이블 확장 + 주석 재작성
+- `src/data/brain-regions.ts` — 헤더 주석 수정
+- `src/components/canvas/Subcortical.tsx` — stale 주석 정리
+- `wiki/hot.md`, `wiki/overview.md` — 미완 작업 목록 갱신

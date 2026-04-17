@@ -1,4 +1,4 @@
-// SeeBrain - 86 Primary Brain Regions Database
+// SeeBrain - 83 Primary Brain Regions Database
 // Coordinates: MNI152 space (mm), scaled to Three.js units (÷10)
 // Colors: Based on Allen Brain Atlas color scheme
 

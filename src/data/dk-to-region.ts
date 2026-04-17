@@ -21,44 +21,68 @@ import { getDkMeta } from './dk-meta';
 
 /**
  * Hand-curated map: DK slug → existing BrainRegion id (per hemisphere).
- * Only entries that cleanly correspond are listed — this is intentionally
- * conservative to avoid overclaiming matches that don't actually exist
- * in `brain-regions.ts`.
+ *
+ * Each DK parcel is matched to the best-fitting functional region in
+ * `brain-regions.ts`. Many of our functional regions are left-lateralized
+ * (Broca, Wernicke, angular, etc.) — when there's no right-side counterpart
+ * we leave the R entry undefined and let the caller synthesize a DK-only
+ * region for that hemisphere. Unmapped DK parcels (e.g. temporalpole) fall
+ * through to the same synthesized path.
  */
 const DK_TO_REAL: Record<string, { L?: string; R?: string } | undefined> = {
-  // Motor / somatosensory
-  precentral: { L: 'motor_L', R: 'motor_R' },
-  postcentral: { L: 'somatosensory_L', R: 'somatosensory_R' },
+  // ── Frontal ─────────────────────────────────────────────────────────
+  precentral: { L: 'motor_L', R: 'motor_R' },           // M1, BA4
+  paracentral: { L: 'motor_L', R: 'motor_R' },          // midline extension of M1/S1
+  caudalmiddlefrontal: { L: 'premotor_L', R: 'premotor_R' }, // BA6 (premotor/FEF border)
+  rostralmiddlefrontal: { L: 'prefrontal_L', R: 'prefrontal_R' }, // dorsolateral PFC
+  superiorfrontal: { L: 'prefrontal_L', R: 'prefrontal_R' },      // dmPFC / SFG
+  frontalpole: { L: 'prefrontal_L', R: 'prefrontal_R' },          // BA10 frontal pole
 
-  // Visual
-  pericalcarine: { L: 'v1_L', R: 'v1_R' },
-
-  // Language
+  // Broca on left, IFG homologue on right (no broca_R → falls through)
   parsopercularis: { L: 'broca_L' },
   parstriangularis: { L: 'broca_L' },
-  superiortemporal: { L: 'wernicke_L', R: 'auditory_R' },
-  transversetemporal: { L: 'auditory_L', R: 'auditory_R' },
+  parsorbitalis: { L: 'ofc_L', R: 'ofc_R' }, // BA47, functionally orbital IFG
 
-  // Parietal
-  supramarginal: { L: 'supramarginal_L' },
-  precuneus: { L: 'precuneus_L' },
-
-  // Temporal
-  fusiform: { L: 'fusiform_L', R: 'fusiform_R' },
-  inferiortemporal: { L: 'it_L' },
-  entorhinal: { L: 'entorhinal_L' },
-  parahippocampal: { L: 'parahippocampal_L' },
-
-  // Frontal (approximate — DK regions are broader than our functional IDs)
+  // Orbitofrontal
   lateralorbitofrontal: { L: 'ofc_L', R: 'ofc_R' },
   medialorbitofrontal: { L: 'ofc_L', R: 'ofc_R' },
 
-  // Cingulate (ACC spans both caudal and rostral DK parcels)
+  // Anterior cingulate (ACC spans both caudal and rostral DK parcels)
   caudalanteriorcingulate: { L: 'acc_L' },
   rostralanteriorcingulate: { L: 'acc_L' },
 
-  // Insula — DK treats it as a single region; our DB has ant/post, pick
-  // anterior as the more functionally prominent (interoception, emotion hub).
+  // ── Parietal ────────────────────────────────────────────────────────
+  postcentral: { L: 'somatosensory_L', R: 'somatosensory_R' },   // S1, BA1/2/3
+  superiorparietal: { L: 'parietal_post_L' },                    // PPC, BA5/7
+  inferiorparietal: { L: 'angular_L' },                          // IPL = angular (BA39)
+  supramarginal: { L: 'supramarginal_L' },                       // SMG (BA40)
+  precuneus: { L: 'precuneus_L' },
+
+  // Posterior cingulate DK parcels — both land on our cingulate_L
+  posteriorcingulate: { L: 'cingulate_L' },
+  isthmuscingulate: { L: 'cingulate_L' },
+
+  // ── Temporal ────────────────────────────────────────────────────────
+  // DK `superiortemporal` covers STG → wernicke on L, auditory belt on R
+  superiortemporal: { L: 'wernicke_L', R: 'auditory_R' },
+  transversetemporal: { L: 'auditory_L', R: 'auditory_R' }, // Heschl's gyrus
+  bankssts: { L: 'sts_L' },                                 // banks of STS
+  middletemporal: { L: 'sts_L' },                           // MTG overlaps STS
+  inferiortemporal: { L: 'it_L' },
+  fusiform: { L: 'fusiform_L', R: 'fusiform_R' },
+  entorhinal: { L: 'entorhinal_L' },
+  parahippocampal: { L: 'parahippocampal_L' },
+  // temporalpole (BA38) has no clean match — falls through to synthesized
+
+  // ── Occipital ───────────────────────────────────────────────────────
+  pericalcarine: { L: 'v1_L', R: 'v1_R' },     // V1 (BA17)
+  cuneus: { L: 'v2_L' },                       // dorsal V1/V2 (BA17/18)
+  lingual: { L: 'v2_L' },                      // ventral V2 (BA18/19)
+  lateraloccipital: { L: 'v5_L' },             // LOC/MT (BA19)
+
+  // ── Insular ────────────────────────────────────────────────────────
+  // DK treats insula as a single region; our DB has ant/post. Pick anterior
+  // — the more functionally prominent hub (interoception, emotion, salience).
   insula: { L: 'insula_ant_L' },
 };
 

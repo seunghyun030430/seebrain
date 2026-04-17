@@ -257,12 +257,12 @@ function SubcorticalMesh({
     ? BRAIN_REGIONS.find((r) => r.id === piece.regionId)
     : undefined;
 
-  // Lobe visibility gate. Pieces without a `regionId` (Accumbens, Pallidum —
-  // Brainstorm structures we haven't mapped into brain-regions.ts yet) are
-  // anatomically basal ganglia / deep gray matter, so we treat them as
-  // subcortical for filter purposes. Previously they defaulted to
-  // `isVisible = true`, which meant they kept rendering even when the user
-  // turned the "피질하 구조" lobe off.
+  // Lobe visibility gate. Pieces without a `regionId` default to subcortical
+  // so the "피질하 구조" lobe toggle still applies. In practice every
+  // Brainstorm structure we ship is now mapped (thalamus, caudate, putamen,
+  // pallidum, accumbens, hippocampus, amygdala on both hemispheres, plus
+  // brainstem and cerebellum) — this fallback only covers edge cases if
+  // the pipeline ever emits an unmapped primitive.
   const inferredLobe: Lobe = region?.lobe ?? 'subcortical';
   const isVisible = visibleLobes.has(inferredLobe);
 

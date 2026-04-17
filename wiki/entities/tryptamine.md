@@ -31,6 +31,15 @@ trace amine 계열의 하나로, 구조적으로 serotonin 축과도 가까운 e
 - trace amine biology는 아직 mainstream neurotransmitter 교육에서 비중이 낮다
 - 그래서 SeeBrain에서는 canonical core보다는 advanced extension으로 두는 편이 적절하다
 
+## 관련 수용체
+
+- [[taar1]]
+- [[serotonin-receptor]]
+
+## 관련 뉴런
+
+- [[serotonergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - TAAR1 / trace amine family 보강용 엔티티

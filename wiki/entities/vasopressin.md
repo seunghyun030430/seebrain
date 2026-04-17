@@ -36,6 +36,14 @@ sources:
 - oxytocin과 자주 같이 묶이지만 기능은 동일하지 않다
 - central AVP signaling은 species, sex, context에 따라 효과 차이가 크다
 
+## 관련 수용체
+
+- [[vasopressin-receptor]]
+
+## 관련 뉴런
+
+- [[vasopressin-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamus에서 homeostasis와 social behavior가 만나는 사례

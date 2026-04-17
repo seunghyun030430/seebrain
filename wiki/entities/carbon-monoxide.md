@@ -34,6 +34,14 @@ sources:
 - 생리적 signal과 독성 노출의 구분이 중요하다
 - human brain parcel atlas와 직접 연결되는 안정적 지표는 아직 약하다
 
+## 관련 수용체
+
+- [[glutamate-metabotropic-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - gasotransmitter family completeness를 위한 엔티티

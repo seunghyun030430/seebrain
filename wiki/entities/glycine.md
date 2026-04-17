@@ -37,6 +37,16 @@ sources:
 - "glycine = spinal only"로 단순화하면 안 된다. cortical NMDA gating에서도 중요하다
 - SeeBrain의 현재 atlas 문맥에서는 subcortex/brainstem 설명용 서술형 엔티티로 두는 편이 맞다
 
+## 관련 수용체
+
+- [[glycine-receptor]]
+- [[glutamate-ionotropic-receptor]]
+
+## 관련 뉴런
+
+- [[gabaergic-interneuron]]
+- [[thalamic-relay-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - 뇌간과 하행/상행 감각 회로, 척수 연동 설명의 배경 지식

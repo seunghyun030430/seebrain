@@ -36,6 +36,15 @@ locus coeruleus, raphe, hypothalamus와 연결되는 peptide로, monoamine syste
 - galanin은 단일 기능 peptide가 아니라 stress, pain, feeding, mood를 가로지르는 분자다
 - human atlas 문맥에서는 source-receptor 분리를 전제로 다루는 편이 낫다
 
+## 관련 수용체
+
+- [[galanin-receptor]]
+
+## 관련 뉴런
+
+- [[noradrenergic-neuron]]
+- [[serotonergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - monoamine system을 더 정교하게 설명할 때 좋은 확장 엔티티

@@ -36,6 +36,15 @@ sources:
 - MCH를 orexin의 단순 반대축으로만 서술하면 부족하다
 - 2025 review는 보상물질 노출과 MCH system 변화의 양방향 고리를 강조한다
 
+## 관련 수용체
+
+- [[mch-receptor]]
+
+## 관련 뉴런
+
+- [[mch-neuron]]
+- [[orexin-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamic reward module 확장에 매우 적합

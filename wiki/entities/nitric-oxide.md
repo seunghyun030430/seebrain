@@ -36,6 +36,14 @@ sources:
 - NO는 classical neurotransmitter와 달리 특정 receptor에 결합하는 방식으로만 설명되지 않는다
 - synaptic plasticity와 vascular regulation을 동시에 건드리므로 해석이 넓다
 
+## 관련 수용체
+
+- [[glutamate-ionotropic-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - "전달물질은 꼭 vesicle+receptor여야 하나?"라는 질문에 대한 canonical 예외

@@ -36,6 +36,16 @@ trace amine 계열의 대표 endogenous ligand. 양은 적지만 TAAR1을 통해
 - trace amine은 농도가 낮아도 생리적 의미가 없다는 뜻이 아니다
 - 다만 canonical atlas 엔티티로는 receptor biology가 더 중요하다
 
+## 관련 수용체
+
+- [[taar1]]
+
+## 관련 뉴런
+
+- [[dopaminergic-neuron]]
+- [[serotonergic-neuron]]
+- [[noradrenergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - TAAR1 축을 설명할 때 가장 대표적인 endogenous ligand

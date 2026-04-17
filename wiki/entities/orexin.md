@@ -37,6 +37,15 @@ sources:
 - "식욕 peptide"만으로 축소하면 부족하다
 - wakefulness의 on/off가 아니라 **wake stability**를 설명하는 쪽이 더 정확하다
 
+## 관련 수용체
+
+- [[orexin-receptor]]
+
+## 관련 뉴런
+
+- [[orexin-neuron]]
+- [[histaminergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - sleep-wake, motivated behavior, hypothalamic control을 하나로 묶는 핵심 엔티티

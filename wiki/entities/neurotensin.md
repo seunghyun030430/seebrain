@@ -36,6 +36,15 @@ sources:
 - neurotensin은 dopamine의 단순 보조자가 아니라 독립적 peptide signaling system이다
 - 교육용 설명에서는 "도파민계 조절 peptide"라고 요약하는 정도가 적당하다
 
+## 관련 수용체
+
+- [[neurotensin-receptor]]
+- [[dopamine-receptor]]
+
+## 관련 뉴런
+
+- [[dopaminergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - reward 회로의 peptide 확장축

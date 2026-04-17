@@ -36,6 +36,16 @@ AEA와 함께 endocannabinoid system의 핵심을 이루는 분자. 일반적으
 - AEA와 2-AG는 둘 다 endocannabinoid지만 기능 강조점이 같다기보다 겹치면서도 다르다
 - 2024 연구들은 ATP-P2X7과 2-AG production의 연결도 제시한다
 
+## 관련 수용체
+
+- [[cannabinoid-receptor]]
+- [[purinergic-p2-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+- [[gabaergic-interneuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - short-term plasticity와 retrograde modulation 설명에 적합

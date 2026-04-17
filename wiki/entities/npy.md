@@ -36,6 +36,14 @@ sources:
 - NPY는 단순 식욕 peptide가 아니라 stress resilience literature에서도 매우 중요하다
 - receptor subtype에 따라 효과 방향이 달라질 수 있다
 
+## 관련 수용체
+
+- [[neuropeptide-y-receptor]]
+
+## 관련 뉴런
+
+- [[pomc-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamic homeostasis와 cortical modulation을 함께 보여주는 좋은 사례

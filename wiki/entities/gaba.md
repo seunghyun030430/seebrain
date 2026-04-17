@@ -38,6 +38,20 @@ sources:
 - GABA 자체는 억제성으로 통칭되지만, 발달기나 이온구배 변화 상황에서는 효과가 달라질 수 있다
 - PET atlas는 보통 **GABA-A receptor density**를 보여주며, GABAergic cell density와 동일하지 않다
 
+## 관련 수용체
+
+- [[gaba-a-receptor]]
+- [[gaba-b-receptor]]
+
+## 관련 뉴런
+
+- [[gabaergic-interneuron]]
+- [[parvalbumin-interneuron]]
+- [[somatostatin-interneuron]]
+- [[vip-interneuron]]
+- [[medium-spiny-neuron]]
+- [[purkinje-cell]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - meso 스케일에서 cortical layer microcircuit 설명의 핵심 축 중 하나

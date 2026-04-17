@@ -39,6 +39,17 @@ sources:
 - PET atlas에서는 **글루타메이트 자체**보다 **mGluR5, NMDA 관련 표지자**가 더 자주 지도화된다
 - "글루타메이트가 많다"와 "해당 영역이 기능적으로 더 흥분적이다"는 같은 말이 아니다
 
+## 관련 수용체
+
+- [[glutamate-ionotropic-receptor]]
+- [[glutamate-metabotropic-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+- [[pyramidal-neuron]]
+- [[thalamic-relay-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - macro 설명에서는 대부분의 피질 장거리 투사를 떠받치는 기본 excitatory carrier로 다룬다

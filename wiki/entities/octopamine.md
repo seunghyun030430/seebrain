@@ -29,6 +29,15 @@ sources:
 > [!warning] 범위 주의
 > 옥토파민은 포유류 CNS의 주 transmitter로 소개하면 과장이다. SeeBrain에서는 trace amine family completeness를 위한 보조 엔티티다.
 
+## 관련 수용체
+
+- [[taar1]]
+- [[adrenergic-receptor]]
+
+## 관련 뉴런
+
+- [[noradrenergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - vertebrate vs invertebrate neurochemistry를 가르는 설명 포인트

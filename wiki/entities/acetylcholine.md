@@ -38,6 +38,16 @@ sources:
 - 아세틸콜린은 말초 neuromuscular junction와 CNS 둘 다 중요하지만, CNS에서는 훨씬 더 state-dependent modulatory role이 강조된다
 - PET atlas에서는 **VAChT, alpha4beta2 nAChR, M1** 같은 표지자로 접근한다
 
+## 관련 수용체
+
+- [[nicotinic-acetylcholine-receptor]]
+- [[muscarinic-acetylcholine-receptor]]
+
+## 관련 뉴런
+
+- [[basal-forebrain-cholinergic-neuron]]
+- [[thalamic-relay-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - basal forebrain-memory-attention narrative의 중심

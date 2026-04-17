@@ -37,6 +37,15 @@ HPA axis를 여는 대표 stress peptide. hypothalamus PVN과 amygdala를 잇는
 - CRH는 endocrine axis와 central circuit signaling을 함께 봐야 한다
 - stress circuit 시각화에서는 source nucleus와 receptor distribution을 분리하는 편이 낫다
 
+## 관련 수용체
+
+- [[crh-receptor]]
+- [[pacap-receptor]]
+
+## 관련 뉴런
+
+- [[crh-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - stress mode를 설명하는 대표 peptide

@@ -36,6 +36,15 @@ sources:
 - dynorphin은 단순 진통 peptide가 아니다. 감정적 valence와 stress burden 쪽이 중요하다
 - PET atlas에서는 **KOR** 기반 설명이 더 정량적이다
 
+## 관련 수용체
+
+- [[opioid-receptor]]
+
+## 관련 뉴런
+
+- [[medium-spiny-neuron]]
+- [[kndy-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - VTA/NAc 보상 회로에 대한 counter-modulator 설명

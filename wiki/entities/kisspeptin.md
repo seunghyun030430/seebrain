@@ -37,6 +37,16 @@ sources:
 - kisspeptin은 더 이상 reproduction-only peptide로 쓰기 어렵다
 - 다만 인간 whole-brain 기능 해석은 아직 신중해야 한다
 
+## 관련 수용체
+
+- [[kisspeptin-receptor]]
+- [[tachykinin-receptor]]
+
+## 관련 뉴런
+
+- [[kisspeptin-neuron]]
+- [[kndy-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamic endocrine control과 broad state regulation의 교차 사례

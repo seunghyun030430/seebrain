@@ -36,6 +36,14 @@ sources:
 - "사랑 호르몬" 같은 단순화는 과장이다
 - 사회적 행동에 대한 효과는 맥락 의존적이며 항상 prosocial인 것은 아니다
 
+## 관련 수용체
+
+- [[oxytocin-receptor]]
+
+## 관련 뉴런
+
+- [[oxytocin-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamus-limbic-social circuit narrative에 핵심

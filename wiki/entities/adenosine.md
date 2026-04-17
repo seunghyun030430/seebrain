@@ -36,6 +36,15 @@ sources:
 - adenosine은 classical fast transmitter라기보다 widespread neuromodulator에 가깝다
 - metabolic state와 neural state가 만나는 분자다
 
+## 관련 수용체
+
+- [[adenosine-receptor]]
+
+## 관련 뉴런
+
+- [[noradrenergic-neuron]]
+- [[dopaminergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - 수면-각성 축의 biochemical layer

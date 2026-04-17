@@ -38,6 +38,14 @@ sources:
 - 세로토닌은 "행복 물질"로 요약하면 지나치게 단순하다
 - 인간 뇌 receptor atlas에서는 serotonin 계열이 가장 풍부한 축 중 하나다
 
+## 관련 수용체
+
+- [[serotonin-receptor]]
+
+## 관련 뉴런
+
+- [[serotonergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - mood and arousal axis 설명의 중심 엔티티

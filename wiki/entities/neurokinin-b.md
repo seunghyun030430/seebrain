@@ -36,6 +36,15 @@ KNDy neuron 개념을 구성하는 핵심 peptide 중 하나. reproductive neuro
 - NKB 단독으로 보기보다 KNDy network 안에서 보는 편이 훨씬 정확하다
 - whole-brain atlas viewer에서는 기능 강조형 배치가 더 현실적이다
 
+## 관련 수용체
+
+- [[tachykinin-receptor]]
+
+## 관련 뉴런
+
+- [[kndy-neuron]]
+- [[kisspeptin-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - endocrine rhythm과 hypothalamic microcircuit 설명용 엔티티

@@ -36,6 +36,15 @@ sources:
 - VIP는 peptide이면서 cell-type label로도 자주 쓰여, 회로 설명과 분자 설명이 섞이기 쉽다
 - meso 스케일에서 특히 의미가 크다
 
+## 관련 수용체
+
+- [[vip-receptor]]
+- [[pacap-receptor]]
+
+## 관련 뉴런
+
+- [[vip-interneuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - cortical microcircuit teaching asset로 매우 좋다

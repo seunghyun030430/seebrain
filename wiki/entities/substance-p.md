@@ -36,6 +36,15 @@ sources:
 - pain는 glutamate만으로 설명되지 않는다. peptide co-transmission이 함께 작동한다
 - SeeBrain에서는 projection specificity보다 **pain-related biochemical identity** 설명용으로 적합하다
 
+## 관련 수용체
+
+- [[tachykinin-receptor]]
+
+## 관련 뉴런
+
+- [[crh-neuron]]
+- [[medium-spiny-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - 통증/감정 회로 설명의 peptide 대표 사례

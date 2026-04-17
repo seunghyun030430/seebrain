@@ -37,6 +37,15 @@ sources:
 - histamine은 monoamine이지만 dopamine/serotonin만큼 대중적으로 알려져 있지 않아 UI 설명이 필요하다
 - PET atlas에서는 **H3 receptor map**이 특히 유용하다
 
+## 관련 수용체
+
+- [[histamine-receptor]]
+
+## 관련 뉴런
+
+- [[histaminergic-neuron]]
+- [[orexin-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamic arousal systems 설명에서 [[orexin]]과 함께 자주 연결

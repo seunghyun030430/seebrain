@@ -36,6 +36,16 @@ sources:
 - CCK는 peptide라서 느린 modulatory role이 크다
 - 말초 포만 signal과 중추 불안/기억 modulation을 혼동하지 않게 분리해서 적는 편이 좋다
 
+## 관련 수용체
+
+- [[cck-receptor]]
+
+## 관련 뉴런
+
+- [[somatostatin-interneuron]]
+- [[vip-interneuron]]
+- [[pyramidal-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - gut-brain, memory, anxiety를 가로지르는 canonical peptide 사례

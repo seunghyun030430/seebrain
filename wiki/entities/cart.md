@@ -34,6 +34,17 @@ sources:
 - 기능 스펙트럼이 넓고 receptor identification 문맥이 덜 정리돼 있다
 - 따라서 SeeBrain에서는 primary atlas layer보다 background knowledge layer에 가깝다
 
+## 관련 수용체
+
+- [[taar1]]
+- [[dopamine-receptor]]
+
+## 관련 뉴런
+
+- [[mch-neuron]]
+- [[orexin-neuron]]
+- [[pomc-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - reward/feeding/stress literature 확장용 엔티티

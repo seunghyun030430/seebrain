@@ -36,6 +36,16 @@ sources:
 - PACAP은 스트레스 반응을 "한 축"으로 보지 않게 만드는 분자다
 - chronic stress, fear memory, PTSD 문헌에서도 자주 언급된다
 
+## 관련 수용체
+
+- [[pacap-receptor]]
+- [[vip-receptor]]
+- [[crh-receptor]]
+
+## 관련 뉴런
+
+- [[crh-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - stress circuit을 세밀하게 설명할 때 매우 유용한 최신 peptide 엔티티

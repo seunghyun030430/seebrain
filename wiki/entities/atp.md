@@ -37,6 +37,16 @@ sources:
 - ATP는 "에너지 분자"와 "전달물질" 역할이 겹친다
 - purinergic signaling은 neuron-only가 아니라 glia와 immune-like signaling까지 포함한다
 
+## 관련 수용체
+
+- [[purinergic-p2-receptor]]
+- [[adenosine-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+- [[gabaergic-interneuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - neuron-glia, inflammation, state modulation 설명용 엔티티

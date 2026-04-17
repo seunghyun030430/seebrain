@@ -36,6 +36,16 @@ sources:
 - melatonin은 classic synaptic neurotransmitter라기보다 **circadian neuromodulatory hormone**에 가깝다
 - 그래도 뇌 상태를 설명하는 분자로서는 매우 유용하다
 
+## 관련 수용체
+
+- [[melatonin-receptor]]
+- [[vip-receptor]]
+
+## 관련 뉴런
+
+- [[histaminergic-neuron]]
+- [[orexin-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - sleep-wake timing layer 설명

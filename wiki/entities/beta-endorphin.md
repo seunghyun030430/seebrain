@@ -36,6 +36,14 @@ POMC 계열에서 나오는 대표 endogenous opioid peptide. 운동 후 진통,
 - reward와 analgesia를 모두 갖는다고 해서 dopamine과 같은 메커니즘은 아니다
 - endogenous opioid family 안에서도 receptor preference와 회로 맥락이 다르다
 
+## 관련 수용체
+
+- [[opioid-receptor]]
+
+## 관련 뉴런
+
+- [[pomc-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - hypothalamus-reward-pain narrative에서 엔케팔린, 다이놀핀과 비교용

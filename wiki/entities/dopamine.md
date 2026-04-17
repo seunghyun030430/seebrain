@@ -38,6 +38,15 @@ sources:
 - 도파민은 "쾌락 분자"로만 줄이면 부정확하다. 현재는 **prediction error + incentive salience + action selection** 프레임이 더 정확하다
 - PET atlas에서는 D1, D2, DAT 같은 **서로 다른 도파민 표지자**가 분리되어 다뤄진다
 
+## 관련 수용체
+
+- [[dopamine-receptor]]
+
+## 관련 뉴런
+
+- [[dopaminergic-neuron]]
+- [[medium-spiny-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - VTA-NAc-PFC 보상 회로 설명의 중심 엔티티

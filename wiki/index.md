@@ -18,6 +18,7 @@
 | [[fsaverage-family|fsaverage Family]] | fsaverage3~7, 해상도별 용도 비교 |
 
 신경전달물질/neuromodulator 개별 entity 40개는 [[neurotransmitter-canon-40]]에서 허브처럼 묶어 관리한다.
+수용체 패밀리는 [[receptor-family-canon]], 뉴런 타입은 [[neuron-type-canon]]에서 허브처럼 관리한다.
 
 ## Concepts (포맷·좌표계·알고리즘)
 
@@ -28,6 +29,7 @@
 | [[freesurfer-annot-format|FreeSurfer Annot Format]] | `.annot` 바이너리 포맷, CTAB 버전 2 레이아웃 |
 | [[mesh-compression-options|Mesh Compression Options]] | Draco vs Meshopt, 양자화 옵션, 디코더 크기 비교 |
 | [[brain-shading-techniques|Brain Shading Techniques]] | Curvature-coded shading. Gyri 밝게 / Sulci 어둡게 |
+| [[neurochemical-entity-schema|Neurochemical Entity Schema]] | transmitter·receptor·neuron 문서와 코드 데이터를 맞추는 공용 스키마 |
 
 ## Pipeline (우리 빌드 파이프라인)
 
@@ -55,6 +57,8 @@
 | [[platform-capability-matrix|Platform Capability Matrix]] | 참조 플랫폼별 parcellation·connectivity·layer·재사용성 비교표 |
 | [[neurotransmitter-atlas-research|Neurotransmitter Atlas Research]] | 학술 카탈로그 + 데이터 소스(Hansen 2022 PET) + Tier A/B/C 구현 계획 |
 | [[neurotransmitter-canon-40|주요 신경전달물질 40]] | SeeBrain용 canonical 40개 transmitter/modulator와 atlas 적용 등급 정리 |
+| [[receptor-family-canon|주요 수용체 패밀리]] | 반복적으로 쓰는 receptor family를 family 단위 entity와 함께 정리 |
+| [[neuron-type-canon|주요 뉴런 타입]] | SeeBrain 설명에 자주 등장하는 neuron type / peptide neuron 허브 |
 
 생성 규칙은 [[README]] (`wiki/syntheses/README.md`).
 

@@ -35,6 +35,14 @@ sources:
 - 교과서에는 canonical monoamine으로 들어가지만, 인간 뇌 whole-brain viewer에서는 정보 밀도가 낮다
 - 대부분의 상위 인지 기능 설명은 norepinephrine으로도 충분한 경우가 많다
 
+## 관련 수용체
+
+- [[adrenergic-receptor]]
+
+## 관련 뉴런
+
+- [[noradrenergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - autonomic brainstem, stress physiology, catecholamine 계열 completeness를 위한 엔티티

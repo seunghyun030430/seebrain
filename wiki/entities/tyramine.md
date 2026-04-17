@@ -31,6 +31,15 @@ trace amine 가운데 TAAR1 literature에서 가장 자주 언급되는 endogeno
 - tyramine은 음식/말초 대사 이야기와 중추 trace amine biology가 자주 섞인다
 - SeeBrain에서는 **TAAR1 system 설명용 엔티티**로 두는 편이 명확하다
 
+## 관련 수용체
+
+- [[taar1]]
+
+## 관련 뉴런
+
+- [[dopaminergic-neuron]]
+- [[serotonergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - trace amine family completeness

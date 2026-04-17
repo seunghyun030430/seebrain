@@ -37,6 +37,14 @@ locus coeruleus를 중심으로 전뇌 전반에 확산 투사하는 monoamine. 
 - norepinephrine은 단순 "스트레스 호르몬"이 아니라 **brain-wide state regulator**다
 - PET atlas에서는 보통 **NET**과 adrenergic receptor 데이터를 통해 간접적으로 접근한다
 
+## 관련 수용체
+
+- [[adrenergic-receptor]]
+
+## 관련 뉴런
+
+- [[noradrenergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - locus coeruleus 기반 global arousal narrative의 중심

@@ -36,6 +36,15 @@ sources:
 - somatostatin은 classic transmitter라기보다 **cell-type identity marker + peptide co-transmitter** 성격이 강하다
 - laminar microcircuit 문맥에서 특히 의미가 크다
 
+## 관련 수용체
+
+- [[somatostatin-receptor]]
+
+## 관련 뉴런
+
+- [[somatostatin-interneuron]]
+- [[gabaergic-interneuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - meso 뷰의 layer-specific interneuron 설명에 활용 가치가 높다

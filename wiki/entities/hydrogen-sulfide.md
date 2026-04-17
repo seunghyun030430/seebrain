@@ -34,6 +34,14 @@ sources:
 - 생리적 signaling과 독성 노출 효과를 구분해야 한다
 - 현재는 mechanistic molecule로서의 의미가 atlas 엔티티로서의 의미보다 크다
 
+## 관련 수용체
+
+- [[glutamate-ionotropic-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - gasotransmitter 분류의 최신성 보강

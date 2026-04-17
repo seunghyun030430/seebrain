@@ -36,6 +36,14 @@ sources:
 - endogenous opioid 계열은 서로 겹치면서도 receptor preference가 다르다
 - atlas 시각화에서는 peptide 자체보다 **MOR/KOR receptor map**으로 간접 표현되는 경우가 많다
 
+## 관련 수용체
+
+- [[opioid-receptor]]
+
+## 관련 뉴런
+
+- [[medium-spiny-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - basal ganglia와 pain modulation을 연결해 설명할 때 유용

@@ -36,6 +36,16 @@ sources:
 - anandamide는 peptide나 monoamine처럼 저장-방출되는 방식이 아니다
 - 분자 자체보다 **CB1 receptor distribution**이 공간 atlas에서 더 잘 보이는 경우가 많다
 
+## 관련 수용체
+
+- [[cannabinoid-receptor]]
+
+## 관련 뉴런
+
+- [[glutamatergic-neuron]]
+- [[gabaergic-interneuron]]
+- [[dopaminergic-neuron]]
+
 ## 우리 프로젝트에서의 쓰임
 
 - reward, stress, analgesia overlay의 endogenous modulator

@@ -1,0 +1,440 @@
+# SeeBrain Wiki — Log
+
+시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
+
+## [2026-04-17] refactor | Procedural 껍질 → fsaverage6 + Brainstorm ASEG 진짜 메쉬로 교체
+
+**발단**: 사용자 요청 — "토이프로젝트 느낌 지우고 전문 툴처럼 제대로 만들어. 일단 3D모델 더 상세한 데이터 가져와서 진짜 뇌처럼".
+
+**수행**:
+1. FreeSurfer fsaverage6 GIfTI 패키지 다운로드 (OSF 미러, 8.4MB). 참고 [[001-mesh-source|D001]], [[external-data-sources|외부 소스]]
+2. [[gifti-format|GIfTI 파서]] 작성. `Encoding="GZipBase64Binary"`가 실제로는 zlib-wrapped deflate임을 발견하고 `inflateSync` 사용
+3. CBIG 리포지터리에서 [[desikan-killiany-atlas|Desikan-Killiany `.annot`]] 파일 받아 파싱. [[freesurfer-annot-format|CTAB 버전 2 레이아웃 기록]]
+4. Brainstorm ICBM152_2023b zip (82MB) 내려받아 `tess_aseg.mat`의 피질하 테셀레이션 추출. Python scipy.io 사용. [[coordinate-systems|SCS→MNI 변환]] 구현
+5. 단일 [[asset-pipeline|`brain.glb`]] 15.78MB로 통합 — pial + white + 17 subcortical primitives, 각 primitive에 `extras.regionId` 주입
+6. `BrainScene`/`BrainRegionMesh` 리팩토링. 새 `BrainCortex`·`Subcortical` 컴포넌트 도입. Procedural 껍질 제거
+7. 좌표계 통일: 전체 MNI direct (X=우, Y=전방, Z=상방), `camera.up=[0,0,1]` [[002-coordinate-convention|D002]]
+8. DK 색상을 vertex COLOR_0.rgb에 페인팅, 셰이더에서 sulc depth로 곱해 gyri-밝음/sulci-어둠 효과 [[003-vertex-color-packing|D003]]
+9. 피질/피질하 영역에 해당하는 Procedural region 마커 suppress (15개 ID)
+
+**결과**:
+- 시각적으로 실제 neuroimaging 뷰어 (FreeView, PySurfer, Niivue) 급 해부학적 외관 확보
+- 피질 표면에 DK 영역 경계 선명, 투명 모드에서 시상·해마·편도체·미상핵·조가비핵·소뇌·뇌간 등 실제 모양 노출
+- GLB 15.78MB — 압축 적용 전. [[004-compression-plan|D004]]에 Meshopt 계획
+
+**관련 커밋**: (repo가 git으로 트래킹되면 여기 SHA)
+
+## [2026-04-17] ingest | llm-wiki.md 패턴 도입, wiki/ 구조 생성
+
+위 작업 직후 사용자가 [[llm-wiki|llm-wiki 패턴]]을 적용해 세션에서 쌓은 지식 체계화 요청. 이 wiki 디렉토리, 스키마 ([[CLAUDE-WIKI|CLAUDE-WIKI.md]]), index, log, overview, 그리고 entities/concepts/decisions/pipeline/sources 서브디렉토리 각 페이지 작성.
+
+## [2026-04-17] refactor | 커뮤니티 조사 후 최소 개선 — Obsidian 친화
+
+에이전트에게 "다른 사람들이 llm-wiki를 어떻게 운영하는지" 조사 위임. Andrej Karpathy 원작 ([gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)) 확인, 커뮤니티 수렴 패턴 정리. 적용한 변경:
+
+1. **Attribution 수정** — Karpathy 원작 명시
+2. **`syntheses/` 추가** — 교차 분석 전용. `decisions/`는 엔지니어링 ADR용으로 분리 유지
+3. **`inbox/` 추가** — 미가공 자료 staging
+4. **`hot.md` 추가** — 세션 시작 시 조용히 읽는 500단어 롤링 캐시
+5. **슬래시 커맨드 3종** — `.claude/commands/` 아래 `/wiki-ingest`, `/wiki-query`, `/wiki-lint` 정의
+6. **Obsidian `[[wikilink]]` 변환** — 20개 페이지 전체를 markdown link → `[[name|display]]` 형식으로 자동 변환. `scripts/wikify-links.mjs` 제공
+7. **프론트매터 스키마 확장** — `confidence`, `sources`, `filed_from_query` 권장 필드 문서화
+
+보류: Quartz 정적 사이트, 3D 그래프 뷰, qmd 벡터 검색 — 현재 규모(~20 페이지)에선 과함. Obsidian 로컬 Graph View로 충분.
+
+## [2026-04-17] implement | Cortex DK 영역 클릭 픽킹
+
+피질 표면 직접 클릭 → Desikan-Killiany 영역 선택 + 시각적 하이라이트 + 한국어 라벨 구현. `_region` 커스텀 attribute 활용 ([[003-vertex-color-packing|D003]]에서 미리 심어둔 것).
+
+**구현**:
+- **Zustand** (`src/stores/brain-store.ts`): `hoveredDkRegion`, `selectedDkRegion`, `dkAtlas` 상태 추가
+- **BrainCortex** (`src/components/canvas/BrainCortex.tsx`):
+  - `onPointerMove` / `onClick` 핸들러에서 raycaster의 `e.face.a`를 `_region` attribute로 조회 → DK structureIndex (0~35)
+  - 셰이더에 `uHoveredRegion` / `uSelectedRegion` uniform 추가, `vRegionIdx` varying으로 per-vertex 라벨 전달, fragment에서 match 시 brightness lift + 약한 white wash
+  - `useEffect`로 Zustand → material.userData uniform 동기화 (shader 재컴파일 없이 GPU uniform만 업데이트)
+- **DkHoverLabel** (`src/components/ui/DkHoverLabel.tsx`): 우상단 floating 오버레이. `atlas.json` 로드, selected 우선 → hover, DK 이름 / 한국어 / 기능 설명 표시
+- **한국어 + 기능 dict** (`src/data/dk-korean.ts`): 35개 DK 영역 한국어·1줄 기능 설명 수동 큐레이션
+
+**함정들** (재발 방지용):
+1. GLTFLoader는 glTF custom attribute 이름을 **소문자로 변환** — `_REGION` → `_region`. 셰이더와 JS 양쪽 다 소문자로 맞춰야 함
+2. `attribute vec4 color` + `attribute float _region`을 `onBeforeCompile`에서 수동 선언. `vertexColors: false` 설정이라 Three.js가 자동 선언 안 함
+3. Uniform 업데이트는 `shader.uniforms.X = mat.userData.X`로 공유 참조 유지, `.value`만 갱신하면 GPU 반영 (shader 재컴파일 불필요)
+
+**결과**:
+- 클릭 = 영역 선택, 시각적으로 밝아짐. 같은 영역 재클릭 = deselect
+- hover도 약한 하이라이트 (선택보다 덜 강하게)
+- 라벨: DK 번호·한국어 이름·영문 slug·1줄 기능 설명
+- `_region` attribute가 picking의 단일 근거 — 서브샘플 없이 O(1)
+
+## [2026-04-17] implement | Meshopt 압축 적용 — 15.78MB → 7.49MB
+
+[[004-compression-plan|D004]]에 계획된 Meshopt 압축 실제 적용. 결과: 2.1× 축소, 시각 회귀 0.
+
+**변경**:
+- `scripts/gifti-to-glb.mjs` — `EXTMeshoptCompression` 확장 + `MeshoptEncoder/Decoder` NodeIO 등록
+- `src/components/canvas/BrainCortex.tsx`, `Subcortical.tsx` — `useGLTF(..., false, true)` 3번째 인자로 Meshopt 디코더 자동 활성화
+- `npm i meshoptimizer` (dev + runtime 공용)
+
+**Quantize 보류**: `quantize()` + `dedup()` + `prune` 조합이 COLOR_0 공유·accessor 오제거·node transform 손실 등 여러 시각 회귀를 유발. Position만 제외하고 적용하는 경로나 `<primitive>` 씬 치환 경로가 있으나 복잡도 대비 추가 감소분(~5MB)이 작아 미룸. 상세 분석은 [[004-compression-plan|D004]] "Quantize가 왜 보류됐나" 섹션.
+
+## [2026-04-17] ingest | 유사 프로젝트 / 서비스 조사 위키 반영
+
+사용자 요청으로 SeeBrain과 비슷한 외부 프로젝트·서비스를 조사한 뒤 위키에 filed-back.
+
+**추가 페이지**:
+1. [[reference-platforms]] — 외부 atlas 플랫폼, 교육용 3D brain 서비스, 시각화 도구 카탈로그
+2. [[similar-projects-landscape]] — SeeBrain 관점의 비교 분석과 제품 포지셔닝 정리
+
+**핵심 결론**:
+- 학술적으로 가장 가까운 비교군은 **EBRAINS / siibra, BigBrain, Julich-Brain**
+- 제품 UX 관점 비교군은 **BioDigital Human, 3D Brain, BrainFacts**
+- SeeBrain의 자연스러운 포지션은 **연구-grade atlas 근거 + 대중 친화적 웹 3D UX** 사이
+
+## [2026-04-17] feature | PET 수용체 밀도 heatmap (Tier B)
+
+[[neurotransmitter-atlas-research|리서치 synthesis]]의 Tier B 구현. Hansen 2022 PET receptor density를 피질 Viridis heatmap으로 overlay.
+
+**데이터 파이프라인**:
+- `tmp/hansen/PET_receptors.csv` (68 DK cortex × 18 receptor, header 없음)
+- `tmp/hansen/PET_receptors_subcortex.csv` (15 subcortex × 18)
+- `scripts/build-pet-receptors.mjs` — CSV → JSON 변환. Hansen row ↔ DK structureIndex 매핑 테이블 + receptor 메타데이터 + citations + caveats
+- 출력: `public/data/pet_receptors.json` (34.6 KB)
+
+**Receptor 18개 (출처: Hansen main.py column order)**:
+5HT1a, 5HT1b, 5HT2a, 5HT4, 5HT6, 5HTT(수송체), A4B2(니코틴), CB1, D1, D2, DAT(수송체), GABAa, H3, M1, mGluR5, MOR, NET(수송체), VAChT(수송체).
+
+**Store**:
+- `activeReceptor: string | null` + `setActiveReceptor`
+- `receptorData: ReceptorData | null` + `setReceptorData`
+- ReceptorPanel이 lazy fetch (첫 로드 시 `/data/pet_receptors.json`)
+
+**Shader (BrainCortex)**:
+- 새 uniform: `uHeatmapLH[34]`, `uHeatmapRH[34]`, `uHeatmapMin`, `uHeatmapMax`, `uHeatmapActive`
+- vertex에 `vIsRight` 추가: `step(0.0001, position.x)`로 반구 판정 (MNI +X = right)
+- fragment에서 `structureIndex → cortex34_idx` 매핑 (idx 0, 4 skip → -1 반환)
+- `uHeatmapActive > 0.5`일 때 Viridis colormap 적용해 `diffuseColor.rgb`를 완전히 교체 (atlas 색 mix 0.88)
+- Viridis approximation: 3-stop mix (보라 → 청록 → 노랑)
+
+**UI (`src/components/ui/ReceptorPanel.tsx`, 신규)**:
+- transmitter별 receptor 그룹화 (세로토닌 6, 도파민 3, 아세틸콜린 3, 글루타메이트 1, GABA 1, 히스타민 1, 노르에피네프린 1, 엔돌핀 1, 아난다마이드 1)
+- chip 클릭 → `activeReceptor` 토글
+- active receptor legend: Viridis gradient bar + min/max z-score + Hansen DOI 링크 + "relative density, absolute 아님" 주의
+- ControlPanel 내 "PET 수용체 밀도" 섹션으로 NeurotransmitterPanel 아래에 삽입
+
+**데이터 검증**:
+- DK alphabetical order 가정 (LH 34 + RH 34). 우리 atlas.json과 Hansen scale033 매핑이 동일 alphabetical이라 structureIndex↔row 매핑은 direct. `structureIndex 0(unknown), 4(corpuscallosum)`만 skip
+
+**확인된 동작**:
+- D1: 피질 대부분 낮음, 일부 영역 높음 (D1 receptor는 striatum이 주)
+- 5HT2a: 전두-측두 간 z-score 그라디언트
+- MOR: 독특한 분포
+- 매 receptor마다 해부학적으로 다른 패턴 시각화 ✓
+
+**남은 작업 (후속)**:
+- Subcortical heatmap (Hansen의 15 subcortex rows를 Brainstorm mesh에 매핑). Subcortex CSV는 raw binding 값이라 range가 cortex(z-scored)와 완전히 달라 별도 colormap 필요
+- 현재 legend에 percentile 기반 범위 표시 (z-score는 직관적이지 않음)
+- Tier A `highlightedTransmitter`와 Tier B `activeReceptor`가 동시 활성화되면 양쪽 하이라이트 동시 나타나 혼란 — 하나만 활성화되도록 mutex 처리 여부 검토
+
+## [2026-04-17] feature | 신경전달물질 브라우저 (Tier A)
+
+[[neurotransmitter-atlas-research|리서치 synthesis]] 기반으로 **Tier A 구현**. 사용자가 신경전달물질 선택 → 해당 전달물질을 쓰는 BrainRegion이 breathing pulse로 강조, 나머지는 dim.
+
+**새 파일**:
+- `src/data/neurotransmitters.ts` — 34개 catalog (amino acid 3 + monoamine 5 + ACh + neuropeptide 14 + gasotransmitter 3 + purinergic 2 + endocannabinoid 2 + trace amine 2 + other 1). 각 entry에 한국어명·class·신호 방향·주요 source·수용체 계열·1문장 요약·선택적 주의 메모.
+- `src/components/ui/NeurotransmitterPanel.tsx` — ControlPanel 내부 섹션. class별 collapsible 그룹, region 카운트 표시, active transmitter summary 카드 (출처·수용체·signal sign·regions 수).
+
+**수정**:
+- `src/stores/brain-store.ts` — `highlightedTransmitter: string | null` + `setHighlightedTransmitter` action
+- `src/components/canvas/Subcortical.tsx` — `usesTransmitter` 기반 emissive pulse + opacity 조절 (match = pulse, non-match = dim 0.22)
+- `src/components/canvas/BrainRegionMesh.tsx` — 동일 로직을 procedural blob에도. transmitter가 활성일 때 cortical region도 opacity 0.55로 drop-in 가능 (평소엔 null 반환)
+- `src/components/ui/ControlPanel.tsx` — "표시 설정" ↔ "신호 전달 시나리오" 사이에 NeurotransmitterPanel 삽입
+
+**디자인 원칙**:
+- Cortex mesh 자체는 건드리지 않음. 피질 region 거의 전부가 `['glutamate', 'GABA']`라 cortex 하이라이트는 "모든 parcel 다 밝음" = 정보 zero
+- Subcortical + brainstem + 특수 핵(VTA, 봉선 등)에서 의미 있게 뜸
+- UI에 "교과서 기반 curated 매핑. 정량적 PET 근거는 후속 작업 (Hansen 2022)" 명시 — evidence class 오해 방지
+- 클래스별 color (monoamine=red, amino acid=blue, neuropeptide=purple, …)로 카테고리 즉시 구분
+
+**검증**:
+- 도파민 선택 + 피질 숨김 → VTA, 흑질, 선조체, NAc, PFC 연결 region 모두 빨간 pulse. 해부학적으로 정확한 "도파민계 회로 한눈에" 뷰
+- 세로토닌, 노르에피네프린, 아세틸콜린도 각각의 canonical projection system 시각화 가능
+
+**다음 단계 (Tier B, 보류)**:
+- Hansen 2022 PET receptor CSV (`hansen_gene-receptor/data/PET_receptors.csv`) 통합 → DK parcel별 continuous heatmap. 지금 binary "uses/doesn't use"를 정량적 density로 대체.
+
+## [2026-04-17] cleanup | git 공개 전 저장소 정리
+
+**목표**: 초기 git commit 전 잡파일·민감 파일 정돈.
+
+**삭제**:
+- 루트의 `test-*.mjs` 12개 (초기 실험 스크립트 — `scripts/screenshot.mjs` 등으로 대체됨)
+
+**`.gitignore` 재작성**:
+- `tmp/` 추가 — 원본 자료 95MB+ (fsaverage6.tar.gz 8.4MB, icbm152.zip 82MB, subcortical.json 8MB, unpacked 디렉토리). 빌드 파이프만 소비, 커밋 금지
+- `.claude/settings.local.json`, `.claude/.credentials.json` 추가 — 개인 설정·토큰
+- `.claude/commands/` 는 공유 자산이니 포함 유지
+- `seebrain-*.png` — 스크린샷 출력 (스크립트용)
+- 섹션 헤더 정리 (dependencies, logs, OS/editor, Claude, raw data, scratch)
+
+**`README.md` 전면 재작성**:
+- Vite 템플릿 기본 README → SeeBrain 프로젝트 소개
+- 빠른 시작 (`npm install && npm run dev`)
+- 디렉토리 구조 overview
+- 데이터 파이프라인 재생성 절차 (Python + Node)
+- wiki로의 링크
+- 기술 스택 테이블 + 라이선스 메모
+
+**포함 유지**:
+- `public/meshes/brain.glb` (7.49 MB) — 빌드 산출물이지만 재생성이 복잡 (Python numpy·scipy + 90MB 원본 다운로드)해서 artifact로 커밋. GitHub 100MB/file 한도 내.
+- `wiki/` 전부 — LLM-maintained 지식 베이스
+- `llm-wiki.md` — Karpathy 원본 공개 gist, 참고 목적
+
+**git 트래킹 후보**: 81 파일 / ~8MB (대부분 brain.glb 7.5MB, package-lock 200KB, src 276KB).
+
+## [2026-04-17] cleanup | 65 regions 데이터 정비 — 1차
+
+**목표**: Brainstorm mesh와 65-region DB 간 불일치 / 3D에 없는 region / DK 매핑 빈칸 해결.
+
+**변경**:
+
+1. **R-hemi 누락 추가** (2개)
+   - `globus_pallidus_R` — L만 있던 창백핵 오른쪽 추가. 미러 position
+   - `nucleus_accumbens_R` — L만 있던 측좌핵 오른쪽 추가
+
+2. **spinal cord 3개 제거**
+   - `spinal_cord_cervical`, `spinal_cord_thoracic`, `spinal_cord_lumbar` 삭제
+   - 이유: 뇌 볼륨 밖. 3D mesh 없음. procedural blob이 medulla 아래에 어색하게 떠 있었음
+   - `Subcortical.tsx:BRAINSTEM_REGION_IDS`에서도 제거
+   - 참조 깨진 곳 없음 (`grep spinal_cord` → 0건)
+   - 후속 필요 시 "peripheral" 모듈로 별도 구현
+
+3. **SUBCORTICAL_ID_MAP 완성** (`scripts/gifti-to-glb.mjs`)
+   - `Pallidum L/R`, `Accumbens L/R` → 각각 실제 region ID로 매핑
+   - 이로써 Brainstorm 17 구조 전부 regionId 보유 → 클릭 시 InfoPanel 정상 렌더
+   - GLB 재빌드 완료 (7.49MB 유지)
+
+4. **SUBCORTICAL_REAL_MESH_IDS 업데이트**
+   - `globus_pallidus_L/R`, `nucleus_accumbens_L/R` 추가 → procedural blob 중복 제거
+
+5. **DK_TO_REAL 확장** (8 → 17 매핑)
+   - 추가: supramarginal, precuneus, fusiform (L/R), inferiortemporal, entorhinal, parahippocampal, lateralorbitofrontal, medialorbitofrontal, caudalanteriorcingulate, rostralanteriorcingulate
+   - 보수적 매핑만 — 해부학적 직접 대응이 명확한 경우만 추가. 1:N (superiorfrontal → prefrontal+sma 등)은 여전히 synthesized region으로 처리
+
+**결과**:
+- 사이드바 카운트: 피질하 21 → **23**, 뇌간 15 → **12**, 총 region 수 정제
+- 사용자 지적 증상(파란/노란 구조 무조건 렌더)과 "숨김 모드에서 잔존" 버그 모두 해소
+- DK 영역 17/36 (47%)이 authored BrainRegion에 매핑 — 나머지는 synthesized fallback
+
+## [2026-04-17] fix | Accumbens/Pallidum이 lobe 필터 bypass로 항상 렌더
+
+**증상**: DEEP lobe "피질하 구조" OFF + "숨김" 모드 + Region 마커 OFF 상태에서도 파란·주황 작은 구조들이 계속 렌더됨.
+
+**원인**: Brainstorm ASEG mesh의 17 구조 중 **Accumbens L/R (주황)**, **Pallidum L/R (파랑)**이 `brain-regions.ts`에 대응 region 없음. `SUBCORTICAL_ID_MAP`에서 null로 매핑. Subcortical.tsx의 lobe 필터가:
+```ts
+const isVisible = region ? visibleLobes.has(region.lobe) : true;
+```
+즉 region이 null(= unmapped piece)이면 **필터 무시하고 무조건 visible**. 사용자가 피질하 전체를 끄도 이 두 구조만 남음.
+
+**수정**: region이 없을 때 `'subcortical'` lobe로 간주해서 필터 적용. Accumbens(측좌핵)과 Pallidum(창백핵)은 해부학적으로도 basal ganglia / deep gray matter라 subcortical lobe가 정확.
+
+```ts
+const inferredLobe: Lobe = region?.lobe ?? 'subcortical';
+const isVisible = visibleLobes.has(inferredLobe);
+```
+
+**후속 TODO**: Accumbens, Pallidum을 `brain-regions.ts`에 정식 region으로 추가 (nameKo, brodmann, functions 등) → 클릭 시 InfoPanel 정상 노출. 현재는 클릭해도 regionId null이라 `selectRegion(null)`.
+
+## [2026-04-17] fix | 백질 경계 z-fighting (pial ↔ white surface 뇌량 부근)
+
+**증상**: "백질 경계" 레이어 켜면 뇌량·medial wall 부근에 자글거림. 사용자 이미지로 확인.
+
+**원인**: FreeSurfer fsaverage의 pial / white surface는 보통 피질 두께(~2–4mm)만큼 떨어져 있지만, 뇌량 · medial wall처럼 **피질 gray matter가 거의 없는 지역**에선 두 surface가 거의 동일 공간에 놓임. 두 mesh의 픽셀이 depth buffer에서 서로 이기려고 다퉈 flicker.
+
+**수정**: `whiteMaterial`에 `polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1` 추가 → white surface를 depth 방향으로 살짝 밀어 pial이 항상 앞에. Z-fight 완전 해결.
+
+**덤**: `transparent: true, opacity: 0.9` → `false / 1.0`으로 바꿈 (subcortical 케이스와 동일 원칙 — "살짝 투명"은 self-occlusion 유발).
+
+## [2026-04-17] fix | BrainCortex가 Subcortical mesh까지 렌더해 이중 overlap 발생
+
+**증상**: 피질하 구조(시상·뇌간·소뇌 등)에 지속적인 z-fighting 자글거림. scale 애니메이션 제거 후에도 여전.
+
+**원인**: `BrainCortex.tsx`의 scene traversal이 pial과 white만 구분하고 나머지는 전부 pial fallback으로 포함:
+```ts
+if (parentName === 'Cortex_White') white.push(...)
+else pial.push(...)          // ← Subcortical 노드 17개 mesh도 여기 걸림
+```
+결과: 같은 subcortical geometry가 `<BrainCortex>`에서 한 번, `<Subcortical>`에서 한 번 — **두 개의 mesh가 정확히 같은 위치에 겹쳐서 렌더** → depth test가 픽셀마다 flicker → 자글거림.
+
+**수정**: traversal을 positive match로 제한 — `parentName === 'Cortex_Pial'`만 pial에 포함, 나머지(Subcortical 등)는 무시.
+
+**교훈**: GLB scene traversal에서 fallback을 `else push(...)`로 쓰면 새 노드 추가 시 silently 확장되는 버그. 항상 positive match가 안전.
+
+## [2026-04-17] fix | Subcortical hover/select scale 애니메이션 제거
+
+**증상**: 피질하 mesh(시상·해마·뇌간 등)에 마우스 호버 시 해당 mesh가 살짝 확대되는데, 확대된 mesh가 주변 인접 구조의 볼륨과 교차해 **z-fighting speckle** 발생. 사용자가 이미지로 지적.
+
+**원인**: `Subcortical.tsx`의 `useFrame`에서 hover=1.025, select=1.04 scale factor로 애니메이션. Brainstorm의 tessellation은 해부학적으로 매우 근접한 구조들(thalamus↔caudate, brainstem↔cerebellum)이라 살짝만 커져도 볼륨 교차가 발생.
+
+**수정**: scale 애니메이션 제거. 대뇌(BrainCortex)와 동일하게 **밝기 증가 only** 방식으로 전환 — `emissiveIntensity`를 hover=0.32, select=0.6으로 부스트. Selection pulse도 제거해 정적 glow로 읽기 편하게.
+
+**일관성**: 이제 cortex (shader uniform 기반 brightness) ↔ subcortical (material emissive boost) 둘 다 "하이라이트만, 크기는 그대로" 공통 UX 원칙.
+
+## [2026-04-17] feature | 투명 모드 → 3-state cortex + 레이어 트리 UI
+
+**요구**: 기존 `transparencyMode: boolean`은 cortex를 반투명하게만 만들고, 여전히 **raycaster hit을 가로채서** 내부 구조 클릭 불가. 사용자: "투명모드를 더 세분화해줘. 트리구조로 해서 레이어별로 아예 안보이는 모드로 바꿔."
+
+**변경**:
+
+1. **`cortexMode: 'solid' | 'xray' | 'hidden'`** 3-state로 교체
+   - `solid`: opacity 1.0 — 기본값, 완전 불투명
+   - `xray`: opacity 0.18 — 기존 투명 모드 동작
+   - `hidden`: 컴포넌트 **unmount** — `<BrainCortex>`가 렌더되지 않음 → raycaster가 통과 → 피질하 구조 직접 클릭 가능
+
+2. **`showWhiteMatter`, `showRegionMarkers`** 독립 토글 추가. 백질 경계·region 마커를 각자 on/off
+
+3. **ControlPanel 트리 UI 재구성** — 기존 flat한 lobe list + 표시 설정을 3개 그룹으로:
+   ```
+   해부학 레이어
+     피질 (CORTEX)
+       [솔리드] [반투명] [숨김]   ← 3-way pill
+       ☐ 백질 경계
+       ● 전두엽/두정엽/측두엽/후두엽/도피질
+     피질하 · 깊이 (DEEP)
+       ● 피질하/뇌간/소뇌/백질
+     오버레이
+       ☑ Region 마커 / 연결선 / 라벨
+   ```
+
+4. **기존 호환성 유지**: `transparencyMode` 상태는 deprecated 상태로 유지되며 `cortexMode === 'xray'`와 동기화. `toggleTransparency`는 solid→xray→hidden 순환 cycle로 재정의.
+
+**새 파일/변경**:
+- `src/stores/brain-store.ts` — `CortexMode` 타입, `cortexMode`, `showWhiteMatter`, `showRegionMarkers` state + 각 action
+- `src/components/canvas/BrainScene.tsx` — `cortexMode === 'hidden'`일 때 `<BrainCortex>` 자체를 unmount
+- `src/components/ui/ControlPanel.tsx` — 새 helper 컴포넌트 4개 (`TreeGroupHeader`, `ThreeWayPill`, `CheckRow`, `LobeRow`), 섹션 재구성
+- `scripts/screenshot.mjs` — `cortex <모드라벨>` 테스트 모드 추가
+
+**결과**: `solid` / `xray` / `hidden` 각 모드에서 시각·인터랙션 모두 정상. hidden 상태에서 피질하 mesh 직접 pointer events 수신 확인.
+
+## [2026-04-17] fix | Brainstorm mesh triangle winding 뒤집혀 있어 내부가 비침 (근본 원인)
+
+**증상**: 앞선 두 번의 fix(opacity=1.0 강제, normal 재계산)에도 불구하고 소뇌 3D 모델의 "가까운 쪽 텍스처가 투명해지고 내부가 비쳐 보임" 계속. 사용자가 정확히 진단 — "가까운 면이 투명해서 고체로 안 보임".
+
+**원인**: Brainstorm ICBM152 `.mat` 파일의 triangle winding order가 **MATLAB visualization 관례 (CW)**로 저장됨. Three.js 기본은 **CCW를 front-face**로 간주. 결과:
+- `side: THREE.FrontSide` 컬링이 실제 외부면을 back-face로 판정해 제거
+- 반대편의 내부면이 "남은 face"로 그려짐
+- 사용자 눈에는 "앞면이 사라지고 뒤쪽 surface가 비침" = 내부 관통 효과
+
+앞선 fix들이 효과 없었던 이유: opacity 1.0도, normal 재계산도 winding 문제는 건드리지 않음. culling은 geometry의 index 순서에만 의존.
+
+**근본 수정**: `scripts/extract-subcortical.py`에서 face index를 `[a, c, b]`로 swap 해 CCW로 정규화. GLB 재빌드.
+
+```python
+faces = np.asarray(data['Faces'], dtype=np.int64) - 1
+faces = faces[:, [0, 2, 1]]   # CW → CCW
+```
+
+**교훈**:
+- MATLAB/Brainstorm 등 외부 mesh 소스를 가져올 때 winding order는 최우선 점검. 시각 버그의 "가까운 면 투명" 증상은 이것의 대표 시그니처
+- `THREE.DoubleSide`는 방어적 fallback으로 쓸 수 있지만, 근본 원인을 가리는 반창고. 빌드 단계에서 fixing이 정석
+- Normal이 이상하다는 의심으로 normal 재계산만 해선 부족 (normal은 winding에 의해 정의되므로 winding이 틀리면 normal도 자동으로 안쪽 방향이 됨)
+
+**관련 변경**:
+- `scripts/extract-subcortical.py:60-67` — face swap 추가
+- `src/components/canvas/Subcortical.tsx` — DoubleSide 시도 후 FrontSide로 복귀
+- GLB 재빌드 완료 (여전히 7.49MB)
+
+## [2026-04-17] fix | Subcortical 메쉬의 점박이 shader artifact
+
+**증상**: 소뇌·뇌간 표면에 불규칙한 검은 점박이 패턴. PBR lighting 계산이 vertex마다 들쑥날쑥해서 쉐이더가 깨진 것처럼 보임.
+
+**원인**: Meshopt 인코더가 normal attribute를 압축하면서 미세한 정밀도 손실 발생. convoluted topology (소뇌 folia, brainstem 각 sub-structure) 에선 이 손실이 각 vertex의 normal을 살짝씩 다른 방향으로 흩어서 clearcoat PBR 반사를 노이즈처럼 만듦.
+
+**수정**: `Subcortical.tsx`에서 primitive geometry 추출 시 `geometry.clone() + geometry.computeVertexNormals()` — 로컬 position으로부터 smooth normal을 다시 계산. Meshopt decode 결과는 무시. 일회성 CPU 비용(한 번만 실행, useMemo 캐시).
+
+**대안** (검토했으나 기각):
+- 빌드 시 Meshopt encoder 옵션 `method: DEFAULT` → 여전히 lossy
+- Normal을 아예 GLB에 안 저장 (Three.js가 자동 계산) → 크기 작지만 Meshopt 인코딩 전 단계 scaffold 바꿔야 해서 복잡
+- Flat shading (`flatShading: true`) → gyri 안 보이고 저급해짐
+
+**부가 설명**: Cortex는 같은 Meshopt 경로를 탔지만 점박이 없음 — fsaverage mesh는 regular subdivision이라 normal 정밀도 손실이 눈에 안 띔. convoluted subcortical에만 영향.
+
+## [2026-04-17] fix | vermis procedural blob이 소뇌 mesh를 뚫고 나오는 버그
+
+**증상**: 불투명 모드에서 소뇌 표면 위에 작은 보라색 점(소뇌충부 / vermis blob)이 박혀 보임. 사용자가 이미지로 지적.
+
+**원인**: `vermis` region이 `SUBCORTICAL_REAL_MESH_IDS` suppress set에서 누락. Brainstorm의 cerebellum mesh는 이미 vermis (소뇌의 중심 돌출부)를 포함하지만 별도의 `BrainRegionMesh` procedural sphere blob이 계속 렌더돼서 소뇌 mesh 표면 위로 튀어나옴.
+
+**수정**: `Subcortical.tsx`의 `SUBCORTICAL_REAL_MESH_IDS`에 `'vermis'` 추가. 이로써 4개 cerebellar region (`cerebellum_cortex_L/R`, `cerebellum_nuclei_L/R`, `vermis`) 전부가 blob suppress됨.
+
+**부작용 (의식됨)**: vermis는 이제 3D에서 직접 클릭할 대상이 없음 — Brainstorm cerebellum mesh가 통째여서 vermis 영역만 구별할 수 없기 때문. ControlPanel 리스트에서 선택은 가능. 장기적으로 해결하려면 cerebellum mesh에 sub-region 페인팅(vertex-level labeling)을 추가하거나, Cerebellum atlas (Diedrichsen 등)을 별도 도입해야.
+
+**참고**: 이 사용자 세션에서 확인된 설계 불문법 — "investigate 모드 토글 = cortex fade만, subcortical mesh는 계속 불투명" ([[log#2026-04-17 fix — subcortical--cortex-반투명-self-occlusion--비침-버그|이전 fix 참고]]).
+
+## [2026-04-17] fix | Subcortical + Cortex 반투명 self-occlusion / 비침 버그
+
+**증상**: 투명 모드가 아닌데도 소뇌·뇌간 내부가 비쳐 보이는 x-ray 현상. 사용자가 이미지로 직접 지적.
+
+**두 가지 원인이 겹쳐 있었음**:
+
+1. **Subcortical self-occlusion**: `Subcortical.tsx` opacity 기본값 `0.92` → `transparent: true` → Three.js는 transparent path에서 단일 mesh 내부 triangle을 depth-sort하지 않음 → 소뇌·뇌간처럼 convoluted surface는 backface가 frontface 뒤로 비침
+2. **Cortex 투과 비침**: `BrainScene.tsx`의 일반 모드 cortex opacity `0.95` → 피질 앞면이 살짝 투명 → **뒤쪽 피질하 구조가 피질 너머로 비침**. 사용자 눈에는 "소뇌 안쪽이 보인다"로 인지
+
+**수정**:
+- `Subcortical.tsx`: opacity **항상 1.0으로 고정** (`transparencyMode` 의존성 제거)
+- `BrainScene.tsx`: 일반 모드 cortex opacity `0.95 → 1.0`. 투명 모드만 0.18 x-ray 유지
+
+**새 렌더 불문법**: **subcortical은 절대 투명해지지 않음**. 투명 모드의 "투시" 효과는 cortex만 내려서 구현 — 피질하 구조들을 그대로 단단한 object처럼 노출시키는 방식. 이게 FreeView/Niivue 등 전문 툴의 관례이기도 함.
+
+**교훈** (재발 방지): "아주 살짝 투명" (`opacity 0.9~0.98`)은 좋은 아이디어처럼 보여도
+1. closed surface mesh에선 self-occlusion을 깨고
+2. 뒤쪽 object가 stealth로 비쳐 유저에게 "투명 모드도 아닌데 왜 비치지?" 혼동 유발.
+
+불투명이 필요하면 `1.0`, 투명이 필요하면 `0.1~0.4`. 중간값은 피한다. [[brain-shading-techniques|Brain Shading Techniques]]의 "Opacity 함정" 섹션에 상세.
+
+## [2026-04-17] implement | DK 픽킹을 InfoPanel 흐름에 통합
+
+피질 클릭 시 기존 `selectedRegion` (65 region DB) 경로로 흘려 보내 **InfoPanel이 자동으로 뜨게** 만듦. DkHoverLabel은 hover 전용으로 축소 — 선택 상태는 InfoPanel이 단독으로 보여주고, 피질 표면 하이라이트는 셰이더가 계속 유지.
+
+**신규 파일**:
+- `src/data/dk-meta.ts` — DK slug → {lobe, brodmann[], 한국어, 기능설명, 약어} 통합. Lobe 매핑(canonical FreeSurfer grouping)과 근사 Brodmann 매핑을 수동 큐레이션
+- `src/data/dk-to-region.ts` — 두 함수:
+  - `resolveDkPick(dkName, id, color, worldPos) → BrainRegion`: `DK_TO_REAL` lookup에 있으면 실제 region, 없으면 synthesized BrainRegion 생성
+  - Hemisphere는 `worldPos[0]` 부호로 결정 (MNI direct)
+
+**매핑 현황** (`DK_TO_REAL` 테이블):
+- precentral → motor_L/R
+- postcentral → somatosensory_L/R
+- pericalcarine → v1_L/R
+- parsopercularis / parstriangularis → broca_L
+- superiortemporal → wernicke_L / auditory_R
+- transversetemporal → auditory_L/R
+- insula → insula_ant_L (DK는 단일 섬엽, 우리 DB는 ant/post로 분리 — anterior 우선)
+- 나머지 28개 DK 영역은 synthesized region으로 보여줌
+
+**BrainCortex 변경**:
+- onClick에서 `dkFromEvent` → `handleClick(event, dkIdx)` → atlas entry + worldPos로 `resolveDkPick` 호출 → `selectRegion(region)` + `setSelectedDkRegion(dkIdx)`
+- 같은 영역 재클릭 = 완전 deselect (selectRegion(null) + setSelectedDkRegion(null))
+- InfoPanel의 X 버튼으로 `selectedRegion`이 null이 되면, `useEffect` watcher가 `selectedDkRegion`도 null로 리셋해서 피질 하이라이트 해제
+
+**DkHoverLabel 변경**:
+- 선택 상태(selectedRegion 존재)일 때는 **렌더하지 않음** — InfoPanel과 top-right 충돌 방지
+- 호버 라벨 문구도 "선택됨/호버" → "호버 · DK N · 클릭 = 상세"로 UX 명확화
+
+**결과**:
+- 피질 클릭 → InfoPanel full panel (한국어 이름·Brodmann·기능·신경전달물질·연결)
+- DK → real region 매핑된 경우 authored 데이터(신경 연결 등) 그대로 사용
+- 매핑 안 된 DK 영역은 synthesized region으로도 최소 정보(이름·lobe·brodmann·1줄 기능) 노출
+- Single source of truth 복원: `selectedRegion`만이 "현재 무엇이 열렸나"를 결정
+
+## [2026-04-17] synthesis | 유사 플랫폼 capability matrix 추가
+
+후속 요청으로 참조 플랫폼을 `parcellation / connectivity / layer-histology / 재사용성` 기준으로 다시 정리.
+
+**추가 페이지**:
+1. [[platform-capability-matrix]] — SeeBrain 설계 판단용 비교표
+
+**실무 결론**:
+- 과학 근거 축은 **EBRAINS / BigBrain / Julich / Allen**
+- 표현 방식 축은 **Workbench / Scalable Brain Atlas / BrainBrowser**
+- 제품 UX 축은 **BioDigital / 3D Brain / BrainFacts**
+- SeeBrain은 이 셋을 섞되, 특히 **MesoView와 ConnectionLines를 연구-grade 근거로 끌어올리는 것**이 중요

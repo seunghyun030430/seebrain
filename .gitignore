@@ -33,14 +33,17 @@ lerna-debug.log*
 
 # ── Raw data cache ─────────────────────────────────────────────
 # Large neuroimaging source archives + their unpacked contents.
-# Built artifacts live in public/meshes/ (committed).
+# Built artifacts live in public/meshes/ (committed). See
+# wiki/sources/external-data-sources.md for download instructions.
 tmp/
 
-# ── LLM-maintained wiki (private) ──────────────────────────────
-# Personal knowledge base + reference material — not part of the
-# public project. Kept locally; excluded from the shared repo.
-wiki/
-llm-wiki.md
+# ── Obsidian-local wiki scratch ────────────────────────────────
+# wiki/ itself is tracked (LLM-maintained knowledge base), but
+# Obsidian's workspace state and untitled canvas files are
+# personal and change constantly — keep them local only.
+wiki/.obsidian/workspace.json
+wiki/.obsidian/workspace-mobile.json
+wiki/Untitled*.canvas
 
 # ── Scratch / screenshot output ────────────────────────────────
 /tmp-out/

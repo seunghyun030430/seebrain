@@ -18,6 +18,7 @@ export function BrainRegionMesh({ region }: Props) {
     selectedRegion, selectRegion, setHoveredRegion,
     hoveredRegion, visibleLobes, transparencyMode,
     regionActivations, showLabels, enterMesoView,
+    highlightedTransmitter,
   } = useBrainStore();
 
   const isSelected = selectedRegion?.id === region.id;
@@ -26,6 +27,12 @@ export function BrainRegionMesh({ region }: Props) {
   const activation = regionActivations.get(region.id) ?? region.defaultActivity;
   // Is this region connected to selected?
   const isConnected = selectedRegion?.connections.some(c => c.targetId === region.id) ?? false;
+  // Does this region use the currently-highlighted transmitter?
+  const usesTransmitter = !!(
+    highlightedTransmitter &&
+    region.neurotransmitters.includes(highlightedTransmitter)
+  );
+  const anyTransmitterHighlighted = highlightedTransmitter !== null;
 
   const seed = useMemo(() => {
     let h = 0;
@@ -40,10 +47,17 @@ export function BrainRegionMesh({ region }: Props) {
     const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
     const t = state.clock.elapsedTime;
 
-    // Emissive intensity based on activation
-    const targetEmissive = activation > 0.5
-      ? activation * (0.8 + Math.sin(t * 4) * 0.2) // pulse
-      : activation * 0.4 + 0.1;
+    // Emissive intensity: transmitter overlay > activation pulse > idle.
+    let targetEmissive: number;
+    if (usesTransmitter) {
+      // Gentle breathing pulse — slower than activation pulse so the eye
+      // can distinguish "this region uses transmitter X" from "active now".
+      targetEmissive = 0.55 + Math.sin(t * 2.2) * 0.15;
+    } else if (activation > 0.5) {
+      targetEmissive = activation * (0.8 + Math.sin(t * 4) * 0.2);
+    } else {
+      targetEmissive = activation * 0.4 + 0.1;
+    }
     mat.emissiveIntensity += (targetEmissive - mat.emissiveIntensity) * 0.1;
 
     // Scale on hover/select
@@ -73,7 +87,12 @@ export function BrainRegionMesh({ region }: Props) {
   let opacity: number;
   let shouldRender = true;
 
-  if (transparencyMode) {
+  if (usesTransmitter) {
+    // Transmitter overlay takes priority over idle visibility rules so
+    // cortical regions (normally hidden) pop when they use the highlighted
+    // transmitter.  Subcortical regions get an even stronger boost.
+    opacity = isDeepStructure ? 0.95 : 0.55;
+  } else if (transparencyMode) {
     if (isSelected) opacity = 0.95;
     else if (isConnected) opacity = 0.55;
     else if (isDeepStructure) opacity = 0.7;
@@ -91,6 +110,13 @@ export function BrainRegionMesh({ region }: Props) {
     // the floating blob when idle — keeps the view clean and scientific.
     shouldRender = false;
     opacity = 0;
+  }
+
+  // Dim regions that don't use the highlighted transmitter (deep structures
+  // only — cortical idle already returns null).
+  if (anyTransmitterHighlighted && !usesTransmitter && isDeepStructure &&
+      !isSelected && !isHovered && !isConnected) {
+    opacity = 0.18;
   }
 
   if (!shouldRender) return null;

@@ -1,0 +1,266 @@
+import { useMemo, useState } from 'react';
+import { useBrainStore } from '../../stores/brain-store';
+import { BRAIN_REGIONS } from '../../data/brain-regions';
+import {
+  NEUROTRANSMITTERS,
+  TRANSMITTER_CLASS_ORDER,
+  TRANSMITTER_CLASS_KO,
+  TRANSMITTER_CLASS_COLOR,
+  getTransmitterById,
+  type Neurotransmitter,
+} from '../../data/neurotransmitters';
+
+/**
+ * Inline panel that slots into ControlPanel under the anatomy tree.
+ * Select a transmitter → every BrainRegion whose `neurotransmitters[]`
+ * contains that id lights up (subcortical meshes + procedural blobs).
+ * Cortex is left alone in Tier A — its curated neurotransmitter strings
+ * are `['glutamate', 'GABA']` for virtually every parcel, so highlighting
+ * would paint the whole cortex and say nothing.
+ */
+export function NeurotransmitterPanel() {
+  const highlighted = useBrainStore((s) => s.highlightedTransmitter);
+  const setHighlighted = useBrainStore((s) => s.setHighlightedTransmitter);
+
+  // Build "regions per transmitter id" once per mount — cheap (40 × 80).
+  const regionCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of BRAIN_REGIONS) {
+      for (const ntId of r.neurotransmitters) {
+        map.set(ntId, (map.get(ntId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, []);
+
+  // Collapsible class groups — all classes default open; user can hide
+  // neuropeptides etc. to keep the list short.
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    for (const cls of TRANSMITTER_CLASS_ORDER) init[cls] = true;
+    return init;
+  });
+
+  const active = highlighted ? getTransmitterById(highlighted) : undefined;
+
+  return (
+    <div style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          textTransform: 'uppercase',
+          letterSpacing: '0.05em',
+          color: '#888',
+          marginBottom: 6,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
+        <span>신경전달물질</span>
+        {highlighted && (
+          <button
+            onClick={() => setHighlighted(null)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#ff9090',
+              cursor: 'pointer',
+              fontSize: 10,
+              padding: 0,
+            }}
+          >
+            해제
+          </button>
+        )}
+      </div>
+
+      {/* Caveat line — mitigates "receptor density ≠ influence" confusion */}
+      <div
+        style={{
+          fontSize: 10,
+          opacity: 0.5,
+          marginBottom: 8,
+          lineHeight: 1.4,
+        }}
+      >
+        교과서 기반 curated 매핑. 정량적 PET 근거는 후속 작업 (Hansen 2022).
+      </div>
+
+      {/* Active transmitter summary */}
+      {active && <ActiveSummary nt={active} count={regionCount.get(active.id) ?? 0} />}
+
+      {/* Class-grouped list */}
+      {TRANSMITTER_CLASS_ORDER.map((cls) => {
+        const group = NEUROTRANSMITTERS.filter((nt) => nt.class === cls);
+        if (group.length === 0) return null;
+        const isOpen = open[cls];
+        return (
+          <div key={cls} style={{ marginBottom: 6 }}>
+            <div
+              onClick={() => setOpen((o) => ({ ...o, [cls]: !o[cls] }))}
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                color: TRANSMITTER_CLASS_COLOR[cls],
+                cursor: 'pointer',
+                padding: '4px 2px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                textTransform: 'uppercase',
+                letterSpacing: '0.03em',
+              }}
+            >
+              <span>{TRANSMITTER_CLASS_KO[cls]}</span>
+              <span style={{ opacity: 0.5, fontSize: 9 }}>
+                {isOpen ? '▾' : '▸'} {group.length}
+              </span>
+            </div>
+            {isOpen && (
+              <div style={{ paddingLeft: 8 }}>
+                {group.map((nt) => (
+                  <TransmitterRow
+                    key={nt.id}
+                    nt={nt}
+                    count={regionCount.get(nt.id) ?? 0}
+                    active={highlighted === nt.id}
+                    onClick={() =>
+                      setHighlighted(highlighted === nt.id ? null : nt.id)
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TransmitterRow({
+  nt,
+  count,
+  active,
+  onClick,
+}: {
+  nt: Neurotransmitter;
+  count: number;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const color = TRANSMITTER_CLASS_COLOR[nt.class];
+  const hasRegions = count > 0;
+  return (
+    <div
+      onClick={hasRegions ? onClick : undefined}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '3px 6px',
+        borderRadius: 5,
+        cursor: hasRegions ? 'pointer' : 'default',
+        opacity: hasRegions ? 1 : 0.35,
+        background: active ? `${color}22` : 'transparent',
+        border: active ? `1px solid ${color}` : '1px solid transparent',
+        transition: 'all 0.15s',
+      }}
+      onMouseEnter={(e) => {
+        if (hasRegions && !active)
+          (e.currentTarget as HTMLDivElement).style.background = 'rgba(255,255,255,0.04)';
+      }}
+      onMouseLeave={(e) => {
+        if (hasRegions && !active)
+          (e.currentTarget as HTMLDivElement).style.background = 'transparent';
+      }}
+    >
+      <div
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: 2,
+          background: color,
+          flexShrink: 0,
+        }}
+      />
+      <span style={{ fontSize: 11, flex: 1, color: active ? '#fff' : '#ddd' }}>
+        {nt.nameKo}
+      </span>
+      <span
+        style={{
+          fontSize: 10,
+          opacity: active ? 0.9 : 0.45,
+          color: active ? color : undefined,
+        }}
+      >
+        {count}
+      </span>
+    </div>
+  );
+}
+
+function ActiveSummary({ nt, count }: { nt: Neurotransmitter; count: number }) {
+  const color = TRANSMITTER_CLASS_COLOR[nt.class];
+  return (
+    <div
+      style={{
+        background: `${color}14`,
+        border: `1px solid ${color}55`,
+        borderRadius: 8,
+        padding: '8px 10px',
+        marginBottom: 8,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          gap: 6,
+          marginBottom: 3,
+        }}
+      >
+        <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+          {nt.nameKo}
+        </span>
+        <span style={{ fontSize: 10, opacity: 0.55 }}>{nt.nameEn}</span>
+      </div>
+      <div
+        style={{
+          fontSize: 10,
+          opacity: 0.7,
+          marginBottom: 6,
+          lineHeight: 1.4,
+        }}
+      >
+        {nt.summary}
+      </div>
+      <div style={{ display: 'flex', gap: 8, fontSize: 10, opacity: 0.6 }}>
+        <span>🔵 신호: {signLabel(nt.sign)}</span>
+        <span>📍 {count}개 region</span>
+      </div>
+      {nt.sources.length > 0 && (
+        <div style={{ fontSize: 10, opacity: 0.6, marginTop: 4 }}>
+          <span style={{ opacity: 0.5 }}>출처: </span>
+          {nt.sources.slice(0, 2).join(', ')}
+          {nt.sources.length > 2 && ` 외 ${nt.sources.length - 2}곳`}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function signLabel(sign: Neurotransmitter['sign']): string {
+  switch (sign) {
+    case 'excitatory':
+      return '흥분성';
+    case 'inhibitory':
+      return '억제성';
+    case 'modulatory':
+      return '조절성';
+    case 'mixed':
+      return '혼합';
+  }
+}

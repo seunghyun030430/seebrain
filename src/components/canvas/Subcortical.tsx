@@ -73,6 +73,7 @@ export function Subcortical() {
     visibleLobes,
     transparencyMode,
     regionActivations,
+    highlightedTransmitter,
   } = useBrainStore();
 
   const pieces = useMemo<SubcorticalPiece[]>(() => {
@@ -131,26 +132,38 @@ export function Subcortical() {
 
   return (
     <group>
-      {pieces.map((p, i) => (
-        <SubcorticalMesh
-          key={i}
-          piece={p}
-          isSelected={p.regionId !== null && selectedRegion?.id === p.regionId}
-          isHovered={p.regionId !== null && hoveredRegion === p.regionId}
-          visibleLobes={visibleLobes}
-          transparencyMode={transparencyMode}
-          regionActivations={regionActivations}
-          onSelect={() => {
-            if (!p.regionId) return;
-            const region = BRAIN_REGIONS.find((r) => r.id === p.regionId);
-            if (region) selectRegion(region);
-          }}
-          onHover={(state) => {
-            if (!p.regionId) return;
-            setHoveredRegion(state ? p.regionId : null);
-          }}
-        />
-      ))}
+      {pieces.map((p, i) => {
+        const region = p.regionId
+          ? BRAIN_REGIONS.find((r) => r.id === p.regionId)
+          : undefined;
+        const usesTransmitter = !!(
+          highlightedTransmitter &&
+          region?.neurotransmitters.includes(highlightedTransmitter)
+        );
+
+        return (
+          <SubcorticalMesh
+            key={i}
+            piece={p}
+            isSelected={p.regionId !== null && selectedRegion?.id === p.regionId}
+            isHovered={p.regionId !== null && hoveredRegion === p.regionId}
+            usesTransmitter={usesTransmitter}
+            anyTransmitterHighlighted={highlightedTransmitter !== null}
+            visibleLobes={visibleLobes}
+            transparencyMode={transparencyMode}
+            regionActivations={regionActivations}
+            onSelect={() => {
+              if (!p.regionId) return;
+              const r = BRAIN_REGIONS.find((x) => x.id === p.regionId);
+              if (r) selectRegion(r);
+            }}
+            onHover={(state) => {
+              if (!p.regionId) return;
+              setHoveredRegion(state ? p.regionId : null);
+            }}
+          />
+        );
+      })}
     </group>
   );
 }
@@ -159,6 +172,10 @@ interface MeshProps {
   piece: SubcorticalPiece;
   isSelected: boolean;
   isHovered: boolean;
+  /** This region is known to use the currently-highlighted transmitter. */
+  usesTransmitter: boolean;
+  /** Some transmitter overlay is active (used to dim non-matching regions). */
+  anyTransmitterHighlighted: boolean;
   visibleLobes: Set<string>;
   transparencyMode: boolean;
   regionActivations: Map<string, number>;
@@ -170,6 +187,8 @@ function SubcorticalMesh({
   piece,
   isSelected,
   isHovered,
+  usesTransmitter,
+  anyTransmitterHighlighted,
   visibleLobes,
   transparencyMode,
   regionActivations,
@@ -221,12 +240,24 @@ function SubcorticalMesh({
       targetEmissive = 0.6;
     } else if (isHovered) {
       targetEmissive = 0.32;
+    } else if (usesTransmitter) {
+      // Gentle breathing pulse so the user's eye catches the highlighted set.
+      targetEmissive = 0.45 + Math.sin(t * 2.4) * 0.12;
     } else if (activation > 0.5) {
       targetEmissive = activation * (0.55 + Math.sin(t * 4) * 0.15);
     } else {
       targetEmissive = activation * 0.3 + 0.08;
     }
     mat.emissiveIntensity += (targetEmissive - mat.emissiveIntensity) * 0.12;
+
+    // Dim regions that DON'T use the currently-highlighted transmitter —
+    // makes the matching set pop against a muted background.
+    const targetOpacity =
+      anyTransmitterHighlighted && !usesTransmitter && !isSelected && !isHovered
+        ? 0.22
+        : opacity;
+    mat.opacity += (targetOpacity - mat.opacity) * 0.15;
+    mat.transparent = mat.opacity < 0.99;
   });
 
   if (!isVisible) return null;

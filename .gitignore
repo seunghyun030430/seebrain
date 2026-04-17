@@ -33,9 +33,14 @@ lerna-debug.log*
 
 # ── Raw data cache ─────────────────────────────────────────────
 # Large neuroimaging source archives + their unpacked contents.
-# Built artifacts live in public/meshes/ (committed). See
-# wiki/sources/external-data-sources.md for download instructions.
+# Built artifacts live in public/meshes/ (committed).
 tmp/
+
+# ── LLM-maintained wiki (private) ──────────────────────────────
+# Personal knowledge base + reference material — not part of the
+# public project. Kept locally; excluded from the shared repo.
+wiki/
+llm-wiki.md
 
 # ── Scratch / screenshot output ────────────────────────────────
 /tmp-out/

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useBrainStore, type CortexMode } from '../../stores/brain-store';
 import { LOBE_INFO, BRAIN_REGIONS } from '../../data/brain-regions';
 import type { Lobe } from '../../data/brain-regions';
+import { NeurotransmitterPanel } from './NeurotransmitterPanel';
+import { ReceptorPanel } from './ReceptorPanel';
 
 /**
  * Cortical lobes that live on the cortex surface itself — controlled via
@@ -256,6 +258,12 @@ export function ControlPanel() {
           />
         </div>
       </div>
+
+      {/* Neurotransmitter browser — Tier A (curated) */}
+      <NeurotransmitterPanel />
+
+      {/* PET receptor heatmap — Tier B (Hansen 2022) */}
+      <ReceptorPanel />
 
       {/* Scenarios */}
       <div style={sectionStyle}>

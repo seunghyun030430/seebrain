@@ -18,6 +18,37 @@ export interface DkRegion {
   color: [number, number, number];   // 0..255
 }
 
+/** Shape of /data/pet_receptors.json — produced by scripts/build-pet-receptors.mjs. */
+export interface ReceptorData {
+  receptors: Array<{
+    id: string;
+    nameEn: string;
+    transmitter: string;
+    type: 'receptor' | 'transporter';
+  }>;
+  cortex: {
+    dkNames: string[];
+    structureIndices: number[];   // our atlas.json indices aligned to dkNames
+    values: Record<string, { lh: number[]; rh: number[] }>;
+    ranges: Record<string, { min: number; max: number }>;
+    units: string;
+    regionCount: number;
+  };
+  subcortex: {
+    structures: string[];
+    regionIds: Array<string | null>;
+    values: Record<string, number[]>;
+    ranges: Record<string, { min: number; max: number }>;
+    units: string;
+  };
+  citations: {
+    primary: { text: string; doi: string; url: string };
+    data: { text: string; url: string };
+    caveats: string[];
+  };
+  builtAt: string;
+}
+
 interface BrainState {
   // Selection
   selectedRegion: BrainRegion | null;
@@ -27,6 +58,18 @@ interface BrainState {
   dkAtlas: DkRegion[] | null;           // loaded from /meshes/atlas.json
   hoveredDkRegion: number | null;       // structureIndex or null
   selectedDkRegion: number | null;
+
+  /** Transmitter "influence" overlay: when set, every BrainRegion whose
+   *  `neurotransmitters[]` contains this id gets a visual boost on its
+   *  subcortical mesh / blob.  Null = no overlay. */
+  highlightedTransmitter: string | null;
+
+  /** PET receptor density overlay (Tier B — Hansen et al. 2022). Setting an
+   *  id swaps the cortex paint from the DK atlas colour map to a
+   *  continuous heatmap of that receptor's z-scored density. `null` keeps
+   *  the default atlas paint. Loaded lazily on first demand. */
+  activeReceptor: string | null;
+  receptorData: ReceptorData | null;
 
   // Layers visibility
   visibleLobes: Set<Lobe>;
@@ -55,6 +98,9 @@ interface BrainState {
   setDkAtlas: (atlas: DkRegion[]) => void;
   setHoveredDkRegion: (idx: number | null) => void;
   setSelectedDkRegion: (idx: number | null) => void;
+  setHighlightedTransmitter: (id: string | null) => void;
+  setReceptorData: (data: ReceptorData) => void;
+  setActiveReceptor: (id: string | null) => void;
   toggleLobe: (lobe: Lobe) => void;
   setViewScale: (scale: ViewScale) => void;
   enterMesoView: (region: BrainRegion) => void;
@@ -79,6 +125,9 @@ export const useBrainStore = create<BrainState>((set) => ({
   dkAtlas: null,
   hoveredDkRegion: null,
   selectedDkRegion: null,
+  highlightedTransmitter: null,
+  activeReceptor: null,
+  receptorData: null,
   visibleLobes: new Set<Lobe>(['frontal', 'parietal', 'temporal', 'occipital', 'insular', 'subcortical', 'brainstem', 'cerebellum', 'white_matter']),
   opacity: {},
   viewScale: 'macro',
@@ -101,6 +150,11 @@ export const useBrainStore = create<BrainState>((set) => ({
     set((s) => (s.hoveredDkRegion === idx ? s : { hoveredDkRegion: idx })),
   setSelectedDkRegion: (idx) =>
     set((s) => (s.selectedDkRegion === idx ? s : { selectedDkRegion: idx })),
+  setHighlightedTransmitter: (id) =>
+    set((s) => (s.highlightedTransmitter === id ? s : { highlightedTransmitter: id })),
+  setReceptorData: (data) => set({ receptorData: data }),
+  setActiveReceptor: (id) =>
+    set((s) => (s.activeReceptor === id ? s : { activeReceptor: id })),
 
   toggleLobe: (lobe) => set((state) => {
     const next = new Set(state.visibleLobes);

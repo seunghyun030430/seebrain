@@ -89,6 +89,30 @@ async function main() {
       await delay(600);
     }
 
+    // `transmitter <ko-name>` — click a neurotransmitter row to highlight it.
+    if (argv[4] === 'transmitter') {
+      const label = argv[5] ?? '도파민';
+      await page.evaluate((lbl) => {
+        const spans = Array.from(document.querySelectorAll('span'));
+        const match = spans.find((s) => (s.textContent ?? '').trim() === lbl);
+        const row = match ? match.closest('div[style]') : null;
+        if (row) row.click();
+      }, label);
+      await delay(800);
+    }
+
+    // `receptor <id>` — click a receptor chip (e.g. D1, 5HT2a, GABAa).
+    if (argv[4] === 'receptor') {
+      const id = argv[5] ?? 'D1';
+      await delay(1500); // wait for pet_receptors.json fetch
+      await page.evaluate((rid) => {
+        const btns = Array.from(document.querySelectorAll('button'));
+        const match = btns.find((b) => (b.textContent ?? '').trim().startsWith(rid));
+        if (match) match.click();
+      }, id);
+      await delay(900);
+    }
+
     const { data } = await client.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(OUT, Buffer.from(data, 'base64'));
     console.log(`Screenshot: ${OUT}`);

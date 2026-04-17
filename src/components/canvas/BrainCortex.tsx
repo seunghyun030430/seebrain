@@ -55,6 +55,8 @@ export function BrainCortex({
   const dkAtlas = useBrainStore((s) => s.dkAtlas);
   const selectRegion = useBrainStore((s) => s.selectRegion);
   const selectedRegion = useBrainStore((s) => s.selectedRegion);
+  const activeReceptor = useBrainStore((s) => s.activeReceptor);
+  const receptorData = useBrainStore((s) => s.receptorData);
 
   // Pial material — tissue tones + DK region color painted per-vertex,
   // modulated by sulcal depth so gyri read brighter than sulci. Region
@@ -77,11 +79,23 @@ export function BrainCortex({
     mat.userData.uAtlasBlend = { value: atlasBlend };
     mat.userData.uHoveredRegion = { value: -1 };
     mat.userData.uSelectedRegion = { value: -1 };
+    // PET receptor heatmap — arrays of 34 per hemisphere. When inactive,
+    // uHeatmapActive = 0 and the shader falls back to DK atlas colouring.
+    mat.userData.uHeatmapLH = { value: new Float32Array(34) };
+    mat.userData.uHeatmapRH = { value: new Float32Array(34) };
+    mat.userData.uHeatmapMin = { value: 0 };
+    mat.userData.uHeatmapMax = { value: 1 };
+    mat.userData.uHeatmapActive = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uAtlasBlend = mat.userData.uAtlasBlend;
       shader.uniforms.uHoveredRegion = mat.userData.uHoveredRegion;
       shader.uniforms.uSelectedRegion = mat.userData.uSelectedRegion;
+      shader.uniforms.uHeatmapLH = mat.userData.uHeatmapLH;
+      shader.uniforms.uHeatmapRH = mat.userData.uHeatmapRH;
+      shader.uniforms.uHeatmapMin = mat.userData.uHeatmapMin;
+      shader.uniforms.uHeatmapMax = mat.userData.uHeatmapMax;
+      shader.uniforms.uHeatmapActive = mat.userData.uHeatmapActive;
 
       // COLOR_0.rgb carries the DK atlas color, COLOR_0.a carries
       // normalized sulcal depth. _REGION is a custom per-vertex float
@@ -96,13 +110,17 @@ export function BrainCortex({
            attribute float _region;
            varying vec3 vRegionColor;
            varying float vSulc;
-           varying float vRegionIdx;`
+           varying float vRegionIdx;
+           varying float vIsRight;`
         )
         .replace(
           '#include <color_vertex>',
           `vRegionColor = color.rgb;
            vSulc = color.a;
-           vRegionIdx = _region;`
+           vRegionIdx = _region;
+           // Hemisphere flag: MNI +X = right, so a positive x-coordinate
+           // identifies the right-hemisphere primitive.
+           vIsRight = step(0.0001, position.x);`
         );
 
       shader.fragmentShader = shader.fragmentShader
@@ -112,18 +130,54 @@ export function BrainCortex({
            uniform float uAtlasBlend;
            uniform float uHoveredRegion;
            uniform float uSelectedRegion;
+           uniform float uHeatmapLH[34];
+           uniform float uHeatmapRH[34];
+           uniform float uHeatmapMin;
+           uniform float uHeatmapMax;
+           uniform float uHeatmapActive;
            varying vec3 vRegionColor;
            varying float vSulc;
-           varying float vRegionIdx;`
+           varying float vRegionIdx;
+           varying float vIsRight;
+
+           // Viridis colormap approximation — perceptually uniform, colour-blind
+           // friendly. t in [0,1].
+           vec3 viridis(float t) {
+             const vec3 c0 = vec3(0.267, 0.005, 0.329);
+             const vec3 c1 = vec3(0.129, 0.567, 0.551);
+             const vec3 c2 = vec3(0.993, 0.906, 0.144);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }`
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-           // Blend base tissue color with the DK region color
+           // ─ Base colour: DK atlas paint blended with tissue tone ─
            vec3 tinted = mix(diffuseColor.rgb, vRegionColor, uAtlasBlend);
-           // Curvature-coded shading: gyri bright, sulci dark (classic FS look)
            float shade = mix(1.25, 0.5, vSulc);
-           diffuseColor.rgb = tinted * shade;
+           vec3 baseCol = tinted * shade;
+
+           // ─ PET heatmap overlay (Tier B) ─
+           // structureIndex 0 (unknown) and 4 (corpuscallosum) aren't in the
+           // Hansen CSV; we map the remaining 34 DK indices into a dense
+           // 0..33 range here.
+           int idx = int(floor(vRegionIdx + 0.5));
+           int cIdx;
+           if (idx <= 0 || idx == 4) cIdx = -1;
+           else if (idx < 4)        cIdx = idx - 1;          // 1..3  → 0..2
+           else                     cIdx = idx - 2;          // 5..35 → 3..33
+
+           vec3 heatCol = baseCol;
+           if (uHeatmapActive > 0.5 && cIdx >= 0 && cIdx < 34) {
+             float density = vIsRight > 0.5
+               ? uHeatmapRH[cIdx]
+               : uHeatmapLH[cIdx];
+             float range = max(uHeatmapMax - uHeatmapMin, 1e-5);
+             float t = clamp((density - uHeatmapMin) / range, 0.0, 1.0);
+             vec3 mapped = viridis(t) * shade;     // keep gyri/sulci shading
+             heatCol = mix(baseCol, mapped, 0.88);
+           }
+           diffuseColor.rgb = heatCol;
 
            // Region-picking highlights — compare against integer-valued
            // uniforms; -1 means "no match". Uses tolerance 0.5 so float
@@ -171,6 +225,27 @@ export function BrainCortex({
       setSelectedDkRegion(null);
     }
   }, [selectedRegion, selectedDkRegion, setSelectedDkRegion]);
+
+  // Push PET receptor densities into the shader uniforms whenever the user
+  // picks a different receptor (or data finishes loading).
+  useEffect(() => {
+    const u = pialMaterial.userData;
+    if (!activeReceptor || !receptorData) {
+      u.uHeatmapActive.value = 0;
+      return;
+    }
+    const values = receptorData.cortex.values[activeReceptor];
+    const range = receptorData.cortex.ranges[activeReceptor];
+    if (!values || !range) {
+      u.uHeatmapActive.value = 0;
+      return;
+    }
+    (u.uHeatmapLH.value as Float32Array).set(values.lh);
+    (u.uHeatmapRH.value as Float32Array).set(values.rh);
+    u.uHeatmapMin.value = range.min;
+    u.uHeatmapMax.value = range.max;
+    u.uHeatmapActive.value = 1;
+  }, [activeReceptor, receptorData, pialMaterial]);
 
   const whiteMaterial = useMemo(() => {
     return new THREE.MeshPhysicalMaterial({

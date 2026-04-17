@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useBrainStore, type DkRegion } from '../../stores/brain-store';
 import { DK_KOREAN, DK_FUNCTION } from '../../data/dk-korean';
+import { useIsMobile } from '../../hooks/useIsMobile';
 
 /**
  * Floating overlay that reports the DK cortex region currently **under the
@@ -16,6 +17,7 @@ export function DkHoverLabel() {
   const setDkAtlas = useBrainStore((s) => s.setDkAtlas);
   const hoveredDkRegion = useBrainStore((s) => s.hoveredDkRegion);
   const selectedRegion = useBrainStore((s) => s.selectedRegion);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (dkAtlas) return;
@@ -32,6 +34,9 @@ export function DkHoverLabel() {
   // Suppress the hover label while the detail panel is open — one source of
   // truth at a time, and the panel already occupies the top-right slot.
   if (selectedRegion) return null;
+  // Touch devices don't have a hover state — the panel would stick around
+  // from the last tap instead of previewing, which is confusing.
+  if (isMobile) return null;
 
   const byId = new Map<number, DkRegion>(dkAtlas.map((r) => [r.id, r]));
   const active = hoveredDkRegion != null ? byId.get(hoveredDkRegion) : null;

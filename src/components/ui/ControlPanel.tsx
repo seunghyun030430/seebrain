@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useBrainStore, type CortexMode } from '../../stores/brain-store';
 import { LOBE_INFO, BRAIN_REGIONS } from '../../data/brain-regions';
 import type { Lobe } from '../../data/brain-regions';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { NeurotransmitterPanel } from './NeurotransmitterPanel';
 import { ReceptorPanel } from './ReceptorPanel';
 
@@ -35,6 +36,8 @@ export function ControlPanel() {
   } = useBrainStore();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const isMobile = useIsMobile();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   // Search regions
   const searchResults = searchQuery.length > 0
@@ -95,21 +98,50 @@ export function ControlPanel() {
     }, Math.max(...pathway.delays) + 2000);
   };
 
-  const panelStyle: React.CSSProperties = {
-    position: 'absolute',
-    top: 16,
-    left: 16,
-    width: 280,
-    maxHeight: 'calc(100vh - 32px)',
-    overflowY: 'auto',
-    background: 'rgba(10, 10, 30, 0.92)',
-    backdropFilter: 'blur(12px)',
-    borderRadius: 16,
-    border: '1px solid rgba(255,255,255,0.08)',
-    color: '#e0e0e0',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-    zIndex: 100,
-  };
+  // Mobile = bottom sheet that slides up when opened. Desktop = left
+  // sidebar as before. Using absolute + transform so the Canvas isn't
+  // reflowed when the panel opens/closes.
+  const panelStyle: React.CSSProperties = isMobile
+    ? {
+        position: 'fixed',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        maxHeight: '78vh',
+        overflowY: 'auto',
+        background: 'rgba(10, 10, 30, 0.98)',
+        borderTopLeftRadius: 18,
+        borderTopRightRadius: 18,
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderBottom: 'none',
+        color: '#e0e0e0',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        zIndex: 100,
+        // Use opacity + visibility instead of transform so an empty element
+        // doesn't get translated by 0px of its own height.
+        visibility: mobileOpen ? 'visible' : 'hidden',
+        opacity: mobileOpen ? 1 : 0,
+        pointerEvents: mobileOpen ? 'auto' : 'none',
+        transform: mobileOpen ? 'translateY(0)' : 'translateY(12px)',
+        transition: 'opacity 0.22s, transform 0.22s, visibility 0.22s',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        WebkitOverflowScrolling: 'touch',
+      }
+    : {
+        position: 'absolute',
+        top: 16,
+        left: 16,
+        width: 280,
+        maxHeight: 'calc(100vh - 32px)',
+        overflowY: 'auto',
+        background: 'rgba(10, 10, 30, 0.92)',
+        backdropFilter: 'blur(12px)',
+        borderRadius: 16,
+        border: '1px solid rgba(255,255,255,0.08)',
+        color: '#e0e0e0',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        zIndex: 100,
+      };
 
   const sectionStyle: React.CSSProperties = {
     padding: '12px 16px',
@@ -130,7 +162,72 @@ export function ControlPanel() {
   };
 
   return (
-    <div style={panelStyle}>
+    <>
+      {/* Mobile: floating toggle button + dim backdrop when the drawer is open */}
+      {isMobile && (
+        <>
+          <button
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label={mobileOpen ? '패널 닫기' : '패널 열기'}
+            style={{
+              position: 'fixed',
+              top: 'max(12px, env(safe-area-inset-top))',
+              left: 12,
+              zIndex: 110,
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(10, 10, 30, 0.82)',
+              backdropFilter: 'blur(10px)',
+              color: '#fff',
+              fontSize: 18,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            {mobileOpen ? '✕' : '☰'}
+          </button>
+          {mobileOpen && (
+            <div
+              onClick={() => setMobileOpen(false)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(0, 0, 0, 0.4)',
+                zIndex: 99,
+              }}
+            />
+          )}
+        </>
+      )}
+
+      <div style={panelStyle}>
+        {/* Mobile drag handle — visual cue that the sheet is scrollable/dismissable */}
+        {isMobile && (
+          <div
+            onClick={() => setMobileOpen(false)}
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              padding: '8px 0 4px',
+              cursor: 'pointer',
+            }}
+          >
+            <div
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                background: 'rgba(255,255,255,0.25)',
+              }}
+            />
+          </div>
+        )}
+
       {/* Title */}
       <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#fff' }}>
@@ -326,7 +423,8 @@ export function ControlPanel() {
       <div style={{ padding: '12px 16px', fontSize: 10, opacity: 0.3 }}>
         {BRAIN_REGIONS.length} regions · MNI152 space · WebGL
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

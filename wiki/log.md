@@ -90,6 +90,43 @@
 - 제품 UX 관점 비교군은 **BioDigital Human, 3D Brain, BrainFacts**
 - SeeBrain의 자연스러운 포지션은 **연구-grade atlas 근거 + 대중 친화적 웹 3D UX** 사이
 
+## [2026-04-17] feature | 모바일 반응형 레이아웃
+
+기존 데스크톱 기반 UI는 모바일 viewport(≤760px)에서 사이드바가 화면 70% 이상을 잡아 사용 불가. 모바일/태블릿에서도 깔끔하게 쓸 수 있게 반응형 리팩토링.
+
+**추가**:
+- `src/hooks/useIsMobile.ts` — 760px breakpoint 감지 + resize/orientation 추적
+
+**ControlPanel — 데스크톱 좌측 사이드바 → 모바일 bottom drawer**:
+- 평소엔 화면에 없음. 좌상단에 `☰` 햄버거 (44×44 safe-area 지키며 fixed)
+- 탭하면 하단에서 slide-up. `maxHeight: 78vh`, 스크롤
+- 어두운 backdrop overlay (0.4 알파) 추가 — 탭해서 닫힘
+- 드래그 핸들 (40×4 회색 바) 상단에 표시
+- 애니메이션: `opacity + translateY(12px)` 페이드/라이즈 (transform-only는 content-less 요소에서 0px 이동 버그)
+
+**InfoPanel — 데스크톱 우측 floating → 모바일 상단 시트**:
+- 모바일에선 상단(햄버거 옆 64px 오프셋) ~ 62vh 높이
+- 피질 아래쪽 여전히 보임 (인터랙션 유지)
+
+**DkHoverLabel**: 모바일이면 `return null` — 터치 디바이스는 hover 상태가 없어서 label이 stuck 되면 오히려 혼란
+
+**Canvas (BrainScene)**:
+- `dpr={[1, 2]}` — 레티나 iPhone은 DPR 3까지 올리는데 프래그먼트 셰이더(PBR + 커스텀 shader) 3× 비용이 무거움. 2로 상한
+- `touchAction: 'none'` 명시 — OrbitControls가 pan/zoom 제스처를 모두 받게
+- `position: absolute, inset: 0` — body overscroll + iOS bounce 방지
+
+**`index.html` viewport 확장**:
+- `maximum-scale=1, user-scalable=no` — pinch zoom 끔 (손가락 제스처를 OrbitControls가 독점)
+- `viewport-fit=cover` + `env(safe-area-inset-*)` — 노치/홈 인디케이터 피함
+- `apple-mobile-web-app-capable` — iOS "홈 화면에 추가" 시 풀스크린
+- `theme-color` — Android Chrome 주소바 색상
+- body `overscroll-behavior: none`, `touch-action: none` — 앱-like 느낌
+
+**함정 (재발 방지용)**:
+1. **backdrop-filter: blur(...)** 가 Chromium headless에서 렌더링 안 되는 버그. 투명 배경처럼 되어 드로어 내용이 안 보임. 실기기(iOS Safari, 일반 Chrome)에선 정상 작동. 로컬 스크린샷 테스트 시 혼란. 일단 제거해서 headless에서도 확인 가능하게. 실제 서비스에선 추가 복원 가능.
+2. **`dvh` 단위**: iOS Safari의 주소바 safe한 dynamic vh이지만 구형/일부 엔진에서 0으로 해석 가능. `vh` fallback 유지.
+3. Transform-only 애니메이션은 content-less 요소에선 0만큼 이동. `opacity`로 감추는 편이 안전.
+
 ## [2026-04-17] feature | Subcortex heatmap — Tier B 완성 + Tier A/B mutex
 
 Tier B 2단계: 피질하 mesh에도 Hansen PET receptor density 적용. 이전 단계는 cortex 전용이었음.

@@ -1,31 +1,54 @@
 import { useBrainStore } from '../../stores/brain-store';
 import { getRegionById, LOBE_INFO } from '../../data/brain-regions';
+import { useIsMobile } from '../../hooks/useIsMobile';
 
 export function InfoPanel() {
   const { selectedRegion, selectRegion, regionActivations } = useBrainStore();
+  const isMobile = useIsMobile();
 
   if (!selectedRegion) return null;
 
   const lobeInfo = LOBE_INFO[selectedRegion.lobe];
   const activation = regionActivations.get(selectedRegion.id) ?? selectedRegion.defaultActivity;
 
+  // Mobile: full-width sheet anchored to the top below the safe-area so the
+  // cortex is still visible at the bottom. Desktop: floating right panel.
+  const panelStyle: React.CSSProperties = isMobile
+    ? {
+        position: 'fixed',
+        top: 'max(12px, env(safe-area-inset-top))',
+        left: 64,              // leave room for the ☰ toggle
+        right: 12,
+        maxHeight: '62vh',
+        overflowY: 'auto',
+        background: 'rgba(10, 10, 30, 0.97)',
+        borderRadius: 14,
+        border: `1px solid ${selectedRegion.color}55`,
+        color: '#e0e0e0',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        padding: 0,
+        zIndex: 100,
+        WebkitOverflowScrolling: 'touch',
+      }
+    : {
+        position: 'absolute',
+        top: 16,
+        right: 16,
+        width: 340,
+        maxHeight: 'calc(100vh - 32px)',
+        overflowY: 'auto',
+        background: 'rgba(10, 10, 30, 0.92)',
+        backdropFilter: 'blur(12px)',
+        borderRadius: 16,
+        border: `1px solid ${selectedRegion.color}40`,
+        color: '#e0e0e0',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        padding: 0,
+        zIndex: 100,
+      };
+
   return (
-    <div style={{
-      position: 'absolute',
-      top: 16,
-      right: 16,
-      width: 340,
-      maxHeight: 'calc(100vh - 32px)',
-      overflowY: 'auto',
-      background: 'rgba(10, 10, 30, 0.92)',
-      backdropFilter: 'blur(12px)',
-      borderRadius: 16,
-      border: `1px solid ${selectedRegion.color}40`,
-      color: '#e0e0e0',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      padding: 0,
-      zIndex: 100,
-    }}>
+    <div style={panelStyle}>
       {/* Header */}
       <div style={{
         padding: '20px 20px 16px',

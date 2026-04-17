@@ -117,6 +117,11 @@ export function BrainScene() {
         near: 0.1,
         far: 200,
       }}
+      // Cap DPR at 2 — retina iPhones report 3, which triples the fragment
+      // shader workload on an already-busy PBR+custom-shader pass. Floor at
+      // 1 for low-end devices. Three.js docs: `dpr={[1, 2]}` picks the
+      // device's actual ratio clamped to this range.
+      dpr={[1, 2]}
       gl={{
         antialias: true,
         alpha: true,
@@ -124,7 +129,12 @@ export function BrainScene() {
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.15,
       }}
-      style={{ background: 'linear-gradient(180deg, #050510 0%, #08081a 45%, #0a0a20 100%)' }}
+      style={{
+        background: 'linear-gradient(180deg, #050510 0%, #08081a 45%, #0a0a20 100%)',
+        position: 'absolute',
+        inset: 0,
+        touchAction: 'none',  // let OrbitControls own all pointer/touch events
+      }}
       onPointerMissed={() => {
         if (viewScale === 'macro') selectRegion(null);
       }}

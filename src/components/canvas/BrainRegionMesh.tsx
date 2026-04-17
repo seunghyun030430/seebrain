@@ -1,0 +1,176 @@
+import { useRef, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { Html } from '@react-three/drei';
+import type { BrainRegion } from '../../data/brain-regions';
+import { useBrainStore } from '../../stores/brain-store';
+import { createRegionPatch } from '../../utils/brain-geometry';
+import { SUBCORTICAL_REAL_MESH_IDS } from './Subcortical';
+
+interface Props {
+  region: BrainRegion;
+}
+
+export function BrainRegionMesh({ region }: Props) {
+  const meshRef = useRef<THREE.Mesh>(null);
+
+  const {
+    selectedRegion, selectRegion, setHoveredRegion,
+    hoveredRegion, visibleLobes, transparencyMode,
+    regionActivations, showLabels, enterMesoView,
+  } = useBrainStore();
+
+  const isSelected = selectedRegion?.id === region.id;
+  const isHovered = hoveredRegion === region.id;
+  const isVisible = visibleLobes.has(region.lobe);
+  const activation = regionActivations.get(region.id) ?? region.defaultActivity;
+  // Is this region connected to selected?
+  const isConnected = selectedRegion?.connections.some(c => c.targetId === region.id) ?? false;
+
+  const seed = useMemo(() => {
+    let h = 0;
+    for (let i = 0; i < region.id.length; i++) h = ((h << 5) - h + region.id.charCodeAt(i)) | 0;
+    return h;
+  }, [region.id]);
+
+  const geometry = useMemo(() => createRegionPatch(region.position, region.size, seed), [region.position, region.size, seed]);
+
+  useFrame((state) => {
+    if (!meshRef.current) return;
+    const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
+    const t = state.clock.elapsedTime;
+
+    // Emissive intensity based on activation
+    const targetEmissive = activation > 0.5
+      ? activation * (0.8 + Math.sin(t * 4) * 0.2) // pulse
+      : activation * 0.4 + 0.1;
+    mat.emissiveIntensity += (targetEmissive - mat.emissiveIntensity) * 0.1;
+
+    // Scale on hover/select
+    const targetScale = isHovered ? 1.06 : isSelected ? 1.04 : 1;
+    const s = meshRef.current.scale.x + (targetScale - meshRef.current.scale.x) * 0.15;
+    meshRef.current.scale.setScalar(s);
+  });
+
+  if (!isVisible) return null;
+  // Regions with a real anatomical mesh (thalamus, hippocampus, cerebellum
+  // etc.) are rendered by <Subcortical/> — suppress the blob marker.
+  if (SUBCORTICAL_REAL_MESH_IDS.has(region.id)) return null;
+
+  const baseColor = new THREE.Color(region.color);
+  const emissiveColor = new THREE.Color(region.color);
+
+  // Cortical regions are now painted directly onto the cortex mesh via the
+  // Desikan-Killiany vertex coloring, so the floating marker blob is hidden
+  // by default and only appears on hover/select. Subcortical/brainstem/
+  // cerebellum structures aren't in the fsaverage cortex mesh, so they need
+  // to stay visible to represent internal anatomy.
+  const isDeepStructure =
+    region.lobe === 'subcortical' ||
+    region.lobe === 'brainstem' ||
+    region.lobe === 'cerebellum';
+
+  let opacity: number;
+  let shouldRender = true;
+
+  if (transparencyMode) {
+    if (isSelected) opacity = 0.95;
+    else if (isConnected) opacity = 0.55;
+    else if (isDeepStructure) opacity = 0.7;
+    else opacity = 0.08;
+  } else if (isSelected) {
+    opacity = 0.9;
+  } else if (isHovered) {
+    opacity = 0.7;
+  } else if (isConnected) {
+    opacity = 0.5;
+  } else if (isDeepStructure) {
+    opacity = 0.7;
+  } else {
+    // Cortical region: already drawn on the cortex surface. Don't render
+    // the floating blob when idle — keeps the view clean and scientific.
+    shouldRender = false;
+    opacity = 0;
+  }
+
+  if (!shouldRender) return null;
+
+  return (
+    <group position={region.position}>
+      <mesh
+        ref={meshRef}
+        geometry={geometry}
+        onClick={(e) => {
+          e.stopPropagation();
+          selectRegion(isSelected ? null : region);
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          enterMesoView(region);
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHoveredRegion(region.id);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHoveredRegion(null);
+          document.body.style.cursor = 'auto';
+        }}
+      >
+        <meshPhysicalMaterial
+          color={baseColor}
+          emissive={emissiveColor}
+          emissiveIntensity={activation * 0.4 + 0.15}
+          transparent
+          opacity={opacity}
+          roughness={0.35}
+          metalness={0.05}
+          clearcoat={0.3}
+          clearcoatRoughness={0.4}
+          side={THREE.FrontSide}
+          depthWrite={opacity > 0.5}
+        />
+      </mesh>
+
+      {/* Selection ring — lies in the XY plane, visible from above (Z = up) */}
+      {isSelected && (
+        <mesh>
+          <ringGeometry args={[
+            Math.max(...region.size) * 0.55,
+            Math.max(...region.size) * 0.6,
+            32
+          ]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.4} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+
+      {/* Label — offset upward in Z (superior) */}
+      {showLabels && (isHovered || isSelected) && (
+        <Html
+          center
+          distanceFactor={15}
+          style={{ pointerEvents: 'none', userSelect: 'none' }}
+          position={[0, 0, Math.max(...region.size) * 0.5 + 0.3]}
+        >
+          <div style={{
+            background: 'rgba(0,0,0,0.88)',
+            color: '#fff',
+            padding: '5px 12px',
+            borderRadius: 8,
+            fontSize: 12,
+            fontFamily: 'system-ui, sans-serif',
+            whiteSpace: 'nowrap',
+            border: `1.5px solid ${region.color}`,
+            boxShadow: `0 0 12px ${region.color}44`,
+          }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>{region.nameKo}</div>
+            <div style={{ fontSize: 10, opacity: 0.6, marginTop: 1 }}>
+              {region.abbreviation} · {region.nameEn}
+            </div>
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}

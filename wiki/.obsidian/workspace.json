@@ -1,0 +1,206 @@
+{
+  "main": {
+    "id": "aba3868d91952edc",
+    "type": "split",
+    "children": [
+      {
+        "id": "05e66c6ee334a559",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "1074eeb21eb4cd50",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "concepts/gifti-format.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "gifti-format"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "511a1b892e61945c",
+    "type": "split",
+    "children": [
+      {
+        "id": "cce51f281a7fac7e",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "19d59987f24d470d",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "f241695254e1cd07",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "MNI152",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "1f8c426faf2d5d6d",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ],
+        "currentTab": 1
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "f8213667c9670585",
+    "type": "split",
+    "children": [
+      {
+        "id": "ded3af45f0efc97c",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "4d27fe696400c2bc",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "concepts/gifti-format.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks for gifti-format"
+            }
+          },
+          {
+            "id": "4f5fc898d8c2d83c",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "concepts/gifti-format.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links from gifti-format"
+            }
+          },
+          {
+            "id": "f71cdfbe04f40025",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "2a80dbdf9669e9d9",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "eaff77d0149a132e",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "concepts/gifti-format.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline of gifti-format"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "1074eeb21eb4cd50",
+  "lastOpenFiles": [
+    "overview.md",
+    "concepts/coordinate-systems.md",
+    "concepts/gifti-format.md",
+    "decisions/001-mesh-source.md",
+    "log.md",
+    "hot.md",
+    "entities/fsaverage6.md",
+    "entities/desikan-killiany-atlas.md",
+    "concepts/freesurfer-annot-format.md",
+    "syntheses/similar-projects-landscape.md",
+    "decisions/004-compression-plan.md",
+    "syntheses/platform-capability-matrix.md",
+    "pipeline/asset-pipeline.md",
+    "sources/reference-platforms.md",
+    "CLAUDE-WIKI.md",
+    "pipeline/render-architecture.md"
+  ]
+}

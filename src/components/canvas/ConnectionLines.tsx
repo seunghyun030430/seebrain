@@ -64,6 +64,9 @@ function ConnectionLine({
  *  actualLength / L_REF so on-screen flow stays consistent when explode
  *  stretches the connection curves. */
 const L_REF = 10;
+const PARTICLE_DENSITY_PER_UNIT = 0.45;
+const MIN_PARTICLES_PER_CONN = 3;
+const MAX_PARTICLES_PER_CONN = 8;
 
 function polylineLength(points: THREE.Vector3[]): number {
   let len = 0;
@@ -71,43 +74,80 @@ function polylineLength(points: THREE.Vector3[]): number {
   return len;
 }
 
-// Animated signal particle along a path
-function SignalParticle({ points, strength, color }: {
+/**
+ * Connection signal stream — N particles sharing one curve, phase-staggered
+ * so the flow reads continuously. Count scales with curve length so 분해도가
+ * 커져도 spacing이 일정하게 유지된다. 각 입자는 sin-stagger 중첩으로 pulse
+ * 밝기를 바꿔 단조롭지 않게, additive blending으로 부드러운 glow.
+ */
+function SignalStream({ points, strength, color }: {
   points: THREE.Vector3[];
   strength: number;
   color: string;
 }) {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const lenScale = useMemo(() => polylineLength(points) / L_REF, [points]);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const { count, lenScale } = useMemo(() => {
+    const len = polylineLength(points);
+    const c = Math.max(
+      MIN_PARTICLES_PER_CONN,
+      Math.min(MAX_PARTICLES_PER_CONN, Math.ceil(len * PARTICLE_DENSITY_PER_UNIT)),
+    );
+    return { count: c, lenScale: len / L_REF };
+  }, [points]);
+
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const tmpColor = useMemo(() => new THREE.Color(color), [color]);
+  const sampleColor = useMemo(() => new THREE.Color(), []);
 
   useFrame((state) => {
-    if (!meshRef.current) return;
+    const mesh = meshRef.current;
+    if (!mesh) return;
     const t = state.clock.elapsedTime;
     const speed = (0.25 + strength * 0.4) * lenScale;
-    const progress = (t * speed) % 1;
-    const idx = Math.floor(progress * (points.length - 1));
-    const nextIdx = Math.min(idx + 1, points.length - 1);
-    const frac = progress * (points.length - 1) - idx;
-    const pos = new THREE.Vector3().lerpVectors(points[idx], points[nextIdx], frac);
-    meshRef.current.position.copy(pos);
-
-    // Pulse size
-    const pulse = 0.06 + Math.sin(t * 8) * 0.02;
-    meshRef.current.scale.setScalar(pulse / 0.06);
+    const lastIdx = points.length - 1;
+    for (let i = 0; i < count; i++) {
+      const phase = (t * speed + i / count) % 1;
+      const p = phase * lastIdx;
+      const k = Math.floor(p);
+      const frac = p - k;
+      const a = points[k];
+      const b = points[Math.min(k + 1, lastIdx)];
+      // Lerp without allocating a Vector3 each frame.
+      dummy.position.set(
+        a.x + (b.x - a.x) * frac,
+        a.y + (b.y - a.y) * frac,
+        a.z + (b.z - a.z) * frac,
+      );
+      // Head emphasis — bright tight dot, softer body across the particle.
+      const sweep = Math.sin(phase * Math.PI);
+      const head = Math.pow(sweep, 1.6);
+      dummy.scale.setScalar(0.045 + 0.11 * head);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      sampleColor.copy(tmpColor).multiplyScalar(0.55 + 0.65 * head);
+      mesh.setColorAt(i, sampleColor);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
 
   return (
-    <mesh ref={meshRef} renderOrder={6}>
-      <sphereGeometry args={[0.06, 8, 8]} />
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, count]}
+      renderOrder={6}
+      frustumCulled={false}
+    >
+      <sphereGeometry args={[1, 10, 10]} />
       <meshBasicMaterial
-        color={color}
         transparent
         opacity={0.95}
         depthTest={false}
         depthWrite={false}
         toneMapped={false}
+        blending={THREE.AdditiveBlending}
       />
-    </mesh>
+    </instancedMesh>
   );
 }
 
@@ -153,8 +193,9 @@ export function ConnectionLines() {
               opacity={lineOpacity}
             />
 
-            {/* Animated signal particle */}
-            <SignalParticle
+            {/* Staggered multi-particle stream — count ∝ length, additive
+                glow, head-emphasized size/brightness. */}
+            <SignalStream
               points={conn.points}
               strength={conn.strength}
               color="#ffffff"

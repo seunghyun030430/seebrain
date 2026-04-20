@@ -32,11 +32,18 @@ import { explodedPosition } from '../../utils/explode';
  *     arch without looking like a straight pipe.
  */
 
-// Per-particle-per-path. Keeps the global particle cap ~ 4k which is fine
-// at 60fps even on mid-range mobiles.
-const PARTICLES_PER_PATH = 28;
-const TUBE_RADIUS_BASE = 0.05;
-const PARTICLE_RADIUS = 0.09;
+// Max particles allocated per path. Active count scales with curve length
+// (see `activeParticlesFor`); 슬롯이 남으면 scale=0으로 숨긴다.
+const MAX_PARTICLES_PER_PATH = 60;
+const PARTICLE_DENSITY = 2.8; // particles per SeeBrain unit of arc length
+const MIN_PARTICLES_PER_PATH = 14;
+const TUBE_RADIUS_BASE = 0.028; // 이전 0.05 → 얇게
+const PARTICLE_RADIUS = 0.085;
+
+function activeParticlesFor(length: number): number {
+  const want = Math.ceil(length * PARTICLE_DENSITY);
+  return Math.max(MIN_PARTICLES_PER_PATH, Math.min(MAX_PARTICLES_PER_PATH, want));
+}
 
 interface PathGeom {
   curve: THREE.CatmullRomCurve3;
@@ -125,14 +132,30 @@ export function ProjectionPaths() {
 
   const paths = useMemo(() => buildPathGeoms(visible, explodeFactor), [visible, explodeFactor]);
 
-  // Phase buffer — one float per particle, storing current t in [0,1).
-  // Offset by path index so particles don't all start at the same point.
+  // Active particle count per path, scaled with curve length.
+  const activeCounts = useMemo(
+    () => paths.map((p) => activeParticlesFor(p.length)),
+    [paths],
+  );
+
+  // Phase buffer — one float per slot, storing current t in [0,1).
+  // 슬롯당 초기 phase를 path 내에서 균등 분포(+ path-별 퀘이시랜덤 오프셋)로
+  // 깔면 particles가 equi-spaced하게 시작해 처음부터 매끈한 스트림처럼 보인다.
   const phases = useMemo(() => {
-    const n = paths.length * PARTICLES_PER_PATH;
+    const n = paths.length * MAX_PARTICLES_PER_PATH;
     const arr = new Float32Array(n);
-    for (let i = 0; i < n; i++) arr[i] = (i * 0.137) % 1; // quasi-random
+    let i = 0;
+    for (let pi = 0; pi < paths.length; pi++) {
+      const active = activeCounts[pi] || 1;
+      const pathOffset = (pi * 0.137) % 1;
+      for (let k = 0; k < MAX_PARTICLES_PER_PATH; k++, i++) {
+        // equi-distribute within [0,1); inactive slots still seeded so
+        // activation on length change is seamless.
+        arr[i] = (pathOffset + k / active) % 1;
+      }
+    }
     return arr;
-  }, [paths]);
+  }, [paths, activeCounts]);
 
   const particlesRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -145,21 +168,34 @@ export function ProjectionPaths() {
     let idx = 0;
     for (let pi = 0; pi < paths.length; pi++) {
       const path = paths[pi];
+      const active = activeCounts[pi];
       // Longer curve → more loops/sec so on-screen flow stays constant.
       const lenScale = path.length / L_REF;
       const speed = speedBase * (0.7 + 0.3 * path.strength) * lenScale;
-      for (let k = 0; k < PARTICLES_PER_PATH; k++, idx++) {
+      for (let k = 0; k < MAX_PARTICLES_PER_PATH; k++, idx++) {
+        if (k >= active) {
+          // Hide inactive slots without spending per-frame math on them.
+          dummy.scale.setScalar(0);
+          dummy.position.set(0, 0, 0);
+          dummy.updateMatrix();
+          particlesRef.current.setMatrixAt(idx, dummy.matrix);
+          continue;
+        }
         phases[idx] = (phases[idx] + delta * speed) % 1;
         const t = phases[idx];
         path.curve.getPointAt(t, tmpPos);
         dummy.position.copy(tmpPos);
-        // Size modulation: grows then shrinks across the path so the
-        // motion reads as a pulse rather than a conveyor belt.
-        const s = PARTICLE_RADIUS * (0.6 + 0.4 * Math.sin(t * Math.PI));
+        // Head-shape sweep: smoothstep-like taper — sharp leading dot with
+        // soft trailing fall-off, feels less like a pulse and more like
+        // travelling ion packets. Adds head-emphasis via a cubic bias.
+        const sweep = Math.sin(t * Math.PI);
+        const headBias = Math.pow(sweep, 1.6);
+        const s = PARTICLE_RADIUS * (0.25 + 0.85 * headBias);
         dummy.scale.setScalar(s);
         dummy.updateMatrix();
         particlesRef.current.setMatrixAt(idx, dummy.matrix);
-        tmpColor.copy(path.color).multiplyScalar(0.85 + 0.15 * Math.sin(t * Math.PI));
+        // Brighter at the head, cooler at the tail — mimics trail decay.
+        tmpColor.copy(path.color).multiplyScalar(0.55 + 0.65 * headBias);
         particlesRef.current.setColorAt(idx, tmpColor);
       }
     }
@@ -171,35 +207,41 @@ export function ProjectionPaths() {
 
   if (paths.length === 0) return null;
 
-  const totalParticles = paths.length * PARTICLES_PER_PATH;
+  const totalParticles = paths.length * MAX_PARTICLES_PER_PATH;
 
   return (
     <group>
-      {/* Static tubes — faint, acts as the "road". */}
+      {/* Static tubes — thin additive-blended core acts as a glowing
+          "road" for the particle stream without dominating the frame. */}
       {paths.map((p, i) => (
         <mesh key={`tube-${i}`} geometry={p.tubeGeom} renderOrder={5}>
           <meshBasicMaterial
             color={p.color}
             transparent
-            opacity={0.22}
+            opacity={0.32}
             depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            toneMapped={false}
           />
         </mesh>
       ))}
 
-      {/* Flowing particles. InstancedMesh keeps draw calls at 1. */}
+      {/* Flowing particles. InstancedMesh keeps draw calls at 1. Additive
+          blending + brighter head tint gives them a plasma-like glow. */}
       <instancedMesh
         ref={particlesRef}
         args={[undefined, undefined, totalParticles]}
         renderOrder={6}
         frustumCulled={false}
       >
-        <sphereGeometry args={[1, 8, 8]} />
+        <sphereGeometry args={[1, 10, 10]} />
         <meshBasicMaterial
           transparent
           opacity={0.95}
           depthWrite={false}
-          toneMapped={false}  // keep emissive-looking particles at full brightness
+          depthTest={false}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
         />
       </instancedMesh>
     </group>

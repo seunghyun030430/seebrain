@@ -1,11 +1,11 @@
 import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Html } from '@react-three/drei';
 import type { BrainRegion } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
 import { createRegionPatch } from '../../utils/brain-geometry';
 import { explodedPosition } from '../../utils/explode';
+import { FacingLabel } from './FacingLabel';
 import { SUBCORTICAL_REAL_MESH_IDS } from './Subcortical';
 
 interface Props {
@@ -137,7 +137,12 @@ export function BrainRegionMesh({ region }: Props) {
     if (!showLabels) return null;
     return (
       <group position={displayPos}>
-        <RegionLabel region={region} />
+        <FacingLabel
+          anchor={[0, 0, Math.max(...region.size) * 0.5 + 0.3]}
+          color={region.color}
+          nameEn={region.nameEn}
+          nameKo={region.nameKo}
+        />
       </group>
     );
   }
@@ -194,45 +199,14 @@ export function BrainRegionMesh({ region }: Props) {
 
       {/* 라벨: 토글이 켜져 있거나 hover/select 상태면 표시. */}
       {(showLabels || isHovered || isSelected) && (
-        <RegionLabel region={region} emphasized={isHovered || isSelected} />
+        <FacingLabel
+          anchor={[0, 0, Math.max(...region.size) * 0.5 + 0.3]}
+          color={region.color}
+          nameEn={region.nameEn}
+          nameKo={region.nameKo}
+          emphasized={isHovered || isSelected}
+        />
       )}
     </group>
-  );
-}
-
-function RegionLabel({
-  region,
-  emphasized = false,
-}: {
-  region: BrainRegion;
-  emphasized?: boolean;
-}) {
-  return (
-    <Html
-      center
-      distanceFactor={15}
-      style={{ pointerEvents: 'none', userSelect: 'none' }}
-      position={[0, 0, Math.max(...region.size) * 0.5 + 0.3]}
-    >
-      <div style={{
-        background: emphasized ? 'rgba(0,0,0,0.88)' : 'rgba(0,0,0,0.55)',
-        color: '#fff',
-        padding: emphasized ? '5px 12px' : '3px 8px',
-        borderRadius: 8,
-        fontSize: emphasized ? 12 : 10,
-        fontFamily: 'system-ui, sans-serif',
-        whiteSpace: 'nowrap',
-        border: `${emphasized ? 1.5 : 1}px solid ${region.color}`,
-        boxShadow: emphasized ? `0 0 12px ${region.color}44` : 'none',
-        lineHeight: 1.2,
-      }}>
-        <span style={{ fontWeight: emphasized ? 700 : 600 }}>
-          {region.nameEn}
-        </span>
-        <span style={{ opacity: 0.65, marginLeft: 5 }}>
-          ({region.nameKo})
-        </span>
-      </div>
-    </Html>
   );
 }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Html, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BRAIN_REGIONS, type Lobe } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
 import { explodeOffset } from '../../utils/explode';
+import { FacingLabel } from './FacingLabel';
 import { getChannelTexture, colormapToShaderId, type ChannelTexture } from '../../utils/overlays';
 
 type BrainGLTF = GLTF & { scene: THREE.Group };
@@ -610,51 +611,14 @@ function SubcorticalMesh({
         }}
       />
       {showLabel && region && (
-        <SubcorticalLabel
-          region={region}
-          anchor={piece.labelAnchor}
+        <FacingLabel
+          anchor={[piece.labelAnchor.x, piece.labelAnchor.y, piece.labelAnchor.z]}
+          color={region.color}
+          nameEn={region.nameEn}
+          nameKo={region.nameKo}
           emphasized={isHovered || isSelected}
         />
       )}
     </group>
-  );
-}
-
-function SubcorticalLabel({
-  region,
-  anchor,
-  emphasized,
-}: {
-  region: NonNullable<ReturnType<typeof BRAIN_REGIONS.find>>;
-  anchor: THREE.Vector3;
-  emphasized: boolean;
-}) {
-  return (
-    <Html
-      center
-      distanceFactor={15}
-      style={{ pointerEvents: 'none', userSelect: 'none' }}
-      position={[anchor.x, anchor.y, anchor.z]}
-    >
-      <div style={{
-        background: emphasized ? 'rgba(0,0,0,0.88)' : 'rgba(0,0,0,0.55)',
-        color: '#fff',
-        padding: emphasized ? '5px 12px' : '3px 8px',
-        borderRadius: 8,
-        fontSize: emphasized ? 12 : 10,
-        fontFamily: 'system-ui, sans-serif',
-        whiteSpace: 'nowrap',
-        border: `${emphasized ? 1.5 : 1}px solid ${region.color}`,
-        boxShadow: emphasized ? `0 0 12px ${region.color}44` : 'none',
-        lineHeight: 1.2,
-      }}>
-        <span style={{ fontWeight: emphasized ? 700 : 600 }}>
-          {region.nameEn}
-        </span>
-        <span style={{ opacity: 0.65, marginLeft: 5 }}>
-          ({region.nameKo})
-        </span>
-      </div>
-    </Html>
   );
 }

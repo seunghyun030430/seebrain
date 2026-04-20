@@ -44,7 +44,15 @@ interface PathGeom {
   strength: Projection['strength'];
   color: THREE.Color;
   tubeGeom: THREE.TubeGeometry;
+  /** Arc length (SeeBrain units). 분해도가 켜지면 curve가 길어지는데
+   *  particle의 loops/sec는 그대로라 유속이 느리게 보인다. 기준 길이
+   *  대비로 speed를 스케일해 on-screen 흐름 속도를 일정하게 유지. */
+  length: number;
 }
+
+/** Reference arc length — rough median of an un-exploded projection curve
+ *  with an ~40mm arch lift. speed scale = length / L_REF. */
+const L_REF = 10;
 
 // 분해(explode) 시 projection endpoint도 cortex/subcortex/region marker와
 // 동일한 radial push 공식(utils/explode.ts)을 적용해 region과 붙어 벌어진다.
@@ -93,6 +101,7 @@ function buildPathGeoms(projections: Projection[], explodeFactor: number): PathG
         strength: p.strength,
         color,
         tubeGeom: tube,
+        length: curve.getLength(),
       });
     }
   }
@@ -132,11 +141,13 @@ export function ProjectionPaths() {
 
   useFrame((_, delta) => {
     if (!particlesRef.current || paths.length === 0) return;
-    const speedBase = 0.18; // loops/sec of path length
+    const speedBase = 0.18; // loops/sec of a reference-length path
     let idx = 0;
     for (let pi = 0; pi < paths.length; pi++) {
       const path = paths[pi];
-      const speed = speedBase * (0.7 + 0.3 * path.strength);
+      // Longer curve → more loops/sec so on-screen flow stays constant.
+      const lenScale = path.length / L_REF;
+      const speed = speedBase * (0.7 + 0.3 * path.strength) * lenScale;
       for (let k = 0; k < PARTICLES_PER_PATH; k++, idx++) {
         phases[idx] = (phases[idx] + delta * speed) % 1;
         const t = phases[idx];

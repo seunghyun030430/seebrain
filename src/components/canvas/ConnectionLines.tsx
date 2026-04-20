@@ -60,6 +60,17 @@ function ConnectionLine({
   );
 }
 
+/** Reference polyline length (SeeBrain units) — speed scales with
+ *  actualLength / L_REF so on-screen flow stays consistent when explode
+ *  stretches the connection curves. */
+const L_REF = 10;
+
+function polylineLength(points: THREE.Vector3[]): number {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) len += points[i].distanceTo(points[i - 1]);
+  return len;
+}
+
 // Animated signal particle along a path
 function SignalParticle({ points, strength, color }: {
   points: THREE.Vector3[];
@@ -67,11 +78,12 @@ function SignalParticle({ points, strength, color }: {
   color: string;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
+  const lenScale = useMemo(() => polylineLength(points) / L_REF, [points]);
 
   useFrame((state) => {
     if (!meshRef.current) return;
     const t = state.clock.elapsedTime;
-    const speed = 0.25 + strength * 0.4;
+    const speed = (0.25 + strength * 0.4) * lenScale;
     const progress = (t * speed) % 1;
     const idx = Math.floor(progress * (points.length - 1));
     const nextIdx = Math.min(idx + 1, points.length - 1);

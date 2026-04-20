@@ -55,6 +55,10 @@ interface SubcorticalPiece {
    *  exploded-view translation — each piece is pushed outward along this
    *  vector (normalized) × explodeFactor. */
   center: THREE.Vector3;
+  /** Label anchor — bbox top (max Z) + small upward offset, in local coords.
+   *  Putting the label above the piece rather than at its centre stops the
+   *  Html bubble from getting buried inside the mesh. */
+  labelAnchor: THREE.Vector3;
 }
 
 /**
@@ -136,12 +140,22 @@ export function Subcortical() {
       const center = new THREE.Vector3();
       if (geometry.boundingBox) geometry.boundingBox.getCenter(center);
 
+      // Label anchor = (center.x, center.y, bbox.max.z + 0.4). 0.4 units ≈
+      // 4 mm clearance above the piece, enough to stay outside the mesh for
+      // thin flat pieces (optic chiasm) and chunky ones (cerebellum) alike.
+      const labelAnchor = new THREE.Vector3(
+        center.x,
+        center.y,
+        (geometry.boundingBox?.max.z ?? center.z) + 0.4,
+      );
+
       out.push({
         geometry,
         label,
         regionId,
         color,
         center,
+        labelAnchor,
       });
     });
 
@@ -598,7 +612,7 @@ function SubcorticalMesh({
       {showLabel && region && (
         <SubcorticalLabel
           region={region}
-          center={piece.center}
+          anchor={piece.labelAnchor}
           emphasized={isHovered || isSelected}
         />
       )}
@@ -608,11 +622,11 @@ function SubcorticalMesh({
 
 function SubcorticalLabel({
   region,
-  center,
+  anchor,
   emphasized,
 }: {
   region: NonNullable<ReturnType<typeof BRAIN_REGIONS.find>>;
-  center: THREE.Vector3;
+  anchor: THREE.Vector3;
   emphasized: boolean;
 }) {
   return (
@@ -620,7 +634,7 @@ function SubcorticalLabel({
       center
       distanceFactor={15}
       style={{ pointerEvents: 'none', userSelect: 'none' }}
-      position={[center.x, center.y, center.z]}
+      position={[anchor.x, anchor.y, anchor.z]}
     >
       <div style={{
         background: emphasized ? 'rgba(0,0,0,0.88)' : 'rgba(0,0,0,0.55)',

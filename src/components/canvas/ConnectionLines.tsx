@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getRegionById } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
+import { explodedPosition } from '../../utils/explode';
 
 function createCurve(
   start: [number, number, number],
@@ -98,21 +99,6 @@ function SignalParticle({ points, strength, color }: {
   );
 }
 
-// 분해도 켜면 cortex·subcortex·region 마커가 모두 방사형으로 factor×4.0
-// 밀려나는데, 연결선 endpoint도 같은 변환을 따라가야 curve가 region에
-// 붙은 채로 벌어진다 (ProjectionPaths와 동일 공식).
-function explodedPos(
-  p: [number, number, number],
-  explodeFactor: number
-): [number, number, number] {
-  if (explodeFactor === 0) return p;
-  const [x, y, z] = p;
-  const len = Math.hypot(x, y, z);
-  if (len < 1e-6) return p;
-  const scale = 1 + (explodeFactor * 4.0) / len;
-  return [x * scale, y * scale, z * scale];
-}
-
 export function ConnectionLines() {
   const { selectedRegion, regionActivations, explodeFactor } = useBrainStore();
 
@@ -124,8 +110,8 @@ export function ConnectionLines() {
         const target = getRegionById(conn.targetId);
         if (!target) return null;
         const points = createCurve(
-          explodedPos(selectedRegion.position, explodeFactor),
-          explodedPos(target.position, explodeFactor)
+          explodedPosition(selectedRegion.position, explodeFactor),
+          explodedPosition(target.position, explodeFactor)
         );
         return { ...conn, points, source: selectedRegion, target };
       })

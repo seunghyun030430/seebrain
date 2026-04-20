@@ -8,6 +8,7 @@ import {
   NEUROTRANSMITTERS,
   TRANSMITTER_CLASS_COLOR,
 } from '../../data/neurotransmitters';
+import { explodedPosition } from '../../utils/explode';
 
 /**
  * Tier C — canonical projection system animation.
@@ -45,18 +46,13 @@ interface PathGeom {
   tubeGeom: THREE.TubeGeometry;
 }
 
-// 분해(explode) 시 cortex·subcortex·region 마커 모두 방사형으로 factor×4.0
-// 밀려나는데, projection endpoint도 같은 변환을 따라가야 경로가 region과
-// 붙은 채로 벌어진다.
+// 분해(explode) 시 projection endpoint도 cortex/subcortex/region marker와
+// 동일한 radial push 공식(utils/explode.ts)을 적용해 region과 붙어 벌어진다.
 function regionPosition(id: string, explodeFactor: number): THREE.Vector3 | null {
   const r = BRAIN_REGIONS.find((x) => x.id === id);
   if (!r) return null;
-  const [x, y, z] = r.position;
-  if (explodeFactor === 0) return new THREE.Vector3(x, y, z);
-  const len = Math.hypot(x, y, z);
-  if (len < 1e-6) return new THREE.Vector3(x, y, z);
-  const scale = 1 + (explodeFactor * 4.0) / len;
-  return new THREE.Vector3(x * scale, y * scale, z * scale);
+  const [x, y, z] = explodedPosition(r.position, explodeFactor);
+  return new THREE.Vector3(x, y, z);
 }
 
 function transmitterColor(id: string): THREE.Color {

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useBrainStore } from '../../stores/brain-store';
 import { resolveDkPick, isDkSynthesizedId, getDkIdForRegion } from '../../data/dk-to-region';
+import { HEMI_EXPLODE_MAG } from '../../utils/explode';
 import { getChannelTexture, colormapToShaderId } from '../../utils/overlays';
 
 type BrainGLTF = GLTF & {
@@ -167,12 +168,10 @@ export function BrainCortex({
         .replace(
           '#include <begin_vertex>',
           `vec3 transformed = vec3(position);
-           // Exploded-view: push right hemisphere +X, left -X. Scale 4.0
-           // here (SeeBrain units are MNI mm / 10) gives up to ~40 mm
-           // separation at slider max, enough to read interhemispheric
-           // structure without losing spatial context.
+           // 분해도 — 각 반구를 rigid block으로 ±X로 슬라이드. uExplode는
+           // factor × HEMI_EXPLODE_MAG가 이미 곱해진 변위(utils/explode.ts).
            float hemiSign = (vIsRight > 0.5) ? 1.0 : -1.0;
-           transformed.x += hemiSign * uExplode * 4.0;`
+           transformed.x += hemiSign * uExplode;`
         );
 
       shader.fragmentShader = shader.fragmentShader
@@ -446,7 +445,8 @@ export function BrainCortex({
     });
 
     // 분해도에 pial과 같이 따라가도록 vertex shader에 hemisphere X-split을
-    // 주입 (pial 공식과 동일: position.x 부호로 반구 판단 → ±uExplode·4.0).
+    // 주입 — pial과 동일 상수(≈8.055, utils/explode.ts의 반구 explode
+    // magnitude).
     mat.userData.uExplode = { value: 0 };
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uExplode = mat.userData.uExplode;
@@ -460,7 +460,7 @@ export function BrainCortex({
           '#include <begin_vertex>',
           `vec3 transformed = vec3(position);
            float hemiSign = step(0.0001, position.x) > 0.5 ? 1.0 : -1.0;
-           transformed.x += hemiSign * uExplode * 4.0;`
+           transformed.x += hemiSign * uExplode;`
         );
     };
 
@@ -473,8 +473,11 @@ export function BrainCortex({
   useEffect(() => {
     const u = pialMaterial.userData;
     u.uThreshold.value = overlayThreshold;
-    u.uExplode.value = explodeFactor;
-    whiteMaterial.userData.uExplode.value = explodeFactor;
+    // uExplode uniform 스토어: factor × HEMI_EXPLODE_MAG. Shader는 곱셈
+    // 없이 바로 vertex에 더한다. (utils/explode.ts에서 공식 관리.)
+    const hemiMag = explodeFactor * HEMI_EXPLODE_MAG;
+    u.uExplode.value = hemiMag;
+    whiteMaterial.userData.uExplode.value = hemiMag;
     if (overlayThreshold > 0.01 && pialMaterial.opacity > 0.99) {
       pialMaterial.transparent = true;
     }

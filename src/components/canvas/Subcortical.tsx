@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BRAIN_REGIONS, type Lobe } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
+import { explodeOffset } from '../../utils/explode';
 import { getChannelTexture, colormapToShaderId, type ChannelTexture } from '../../utils/overlays';
 
 type BrainGLTF = GLTF & { scene: THREE.Group };
@@ -216,16 +217,12 @@ export function Subcortical() {
           overlayInfo?.cerebellumCovered === false;
         void coveredRegionIds;   // keep the hook wired; future expansion
 
-        // Exploded-view translation — push each piece outward along its
-        // own centre vector (normalized). Scale 4.0 matches the cortex
-        // hemisphere split so the whole brain opens up uniformly.
-        const dir = p.center.clone();
-        if (dir.lengthSq() > 1e-6) dir.normalize();
-        const explodeOffset: [number, number, number] = [
-          dir.x * explodeFactor * 4.0,
-          dir.y * explodeFactor * 4.0,
-          dir.z * explodeFactor * 4.0,
-        ];
+        // Exploded-view translation — 각 piece의 bbox center에서 공통
+        // 지수 공식(utils/explode.ts)을 써서 radial push.
+        const offset = explodeOffset(
+          [p.center.x, p.center.y, p.center.z],
+          explodeFactor,
+        );
 
         return (
           <SubcorticalMesh
@@ -240,7 +237,7 @@ export function Subcortical() {
             voxelTex={overlayTexEntry}
             colormapId={overlayInfo?.colormapId ?? 0}
             threshold={overlayThreshold}
-            explodeOffset={explodeOffset}
+            explodeOffset={offset}
             noPetData={noPetData}
             visibleLobes={visibleLobes}
             transparencyMode={transparencyMode}

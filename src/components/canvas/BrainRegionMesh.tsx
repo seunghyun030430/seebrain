@@ -5,6 +5,7 @@ import { Html } from '@react-three/drei';
 import type { BrainRegion } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
 import { createRegionPatch } from '../../utils/brain-geometry';
+import { explodedPosition } from '../../utils/explode';
 import { SUBCORTICAL_REAL_MESH_IDS } from './Subcortical';
 
 interface Props {
@@ -43,17 +44,12 @@ export function BrainRegionMesh({ region }: Props) {
 
   const geometry = useMemo(() => createRegionPatch(region.position, region.size, seed), [region.position, region.size, seed]);
 
-  // Exploded-view offset — push the procedural blob outward along its own
-  // position vector so it separates from the rest of the brain at the same
-  // scale as cortex/subcortex (matches the 4.0 factor used there).
-  const displayPos = useMemo(() => {
-    if (explodeFactor === 0) return region.position;
-    const [x, y, z] = region.position;
-    const len = Math.hypot(x, y, z);
-    if (len < 1e-6) return region.position;
-    const scale = 1 + (explodeFactor * 4.0) / len;
-    return [x * scale, y * scale, z * scale] as [number, number, number];
-  }, [region.position, explodeFactor]);
+  // Exploded-view offset — radial push from origin, scaled exponentially
+  // with |region.position|. See utils/explode.ts for the shared formula.
+  const displayPos = useMemo(
+    () => explodedPosition(region.position, explodeFactor),
+    [region.position, explodeFactor],
+  );
 
   useFrame((state) => {
     if (!meshRef.current) return;

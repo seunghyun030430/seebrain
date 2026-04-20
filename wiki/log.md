@@ -788,3 +788,27 @@ Wiki v2 schema 점진 마이그레이션 wave 2. 처음 12개(legacy confidence)
 - v2 frontmatter 적용: 25 / 124 페이지 (20%)
 - legacy confidence 잔존: 0 (이전 wave에서 모두 정리됨)
 - 다음 wiki-lint 실행 시 entity migration 후보가 surface될 것
+
+## [2026-04-20] research+ingest | PET landscape 2024-2026 — 12 sources
+
+**발단**: 사용자 "pet데이터 최신 자료에 대해 더 심층적으로 조사해" → Hansen 2022 이후 PET 데이터·하드웨어·방법론 변화 6개 영역 평행 web research.
+
+**핵심 발견**:
+- **SV2A 시냅스 atlas (Tuncel 2024, J Neurosci)** — HRRT 1.22mm voxel, 33 healthy, **cerebellum 포함 + 절대 정량화 (pmol/mL)**, [xtra.nru.dk/SV2A-atlas](https://xtra.nru.dk/SV2A-atlas/) 다운로드 가능, CC BY-NC-SA. SeeBrain의 cerebellum 빈칸 직접 해결책
+- **neuromaps 확장** — Hansen 19 → 25+ 맵, malen2022-raclopride N=156(D2 대체), kappa-opioid 등 추가
+- **NeuroEXPLORER (2024 SNMMI Image of the Year)** — 뇌 전용 PET, 1.64-2.51mm transverse resolution, 7 healthy × 7 tracer 첫 결과. 향후 atlas의 effective resolution 6mm → 3mm 임박
+- **신규 tracer 클래스**: SV2A·tau (MK6240/PI2620/RO948/GTP1)·M4 muscarinic·COX-1/2 신경염증
+- **Total-body PET**: Quadra (106cm), uExplorer (194cm) — 혈장 input function 동시 측정 가능
+- **AI 재구성**: 5% dose로 full-dose 영상 (Eur Radiol 2024)
+- **OpenNeuroPET BIDS-PET 표준화**, Jülich Brain Atlas Release 3.1 (2026-02, autoradiography)
+
+**산물**: [[pet-landscape-2024-2026|syntheses/pet-landscape-2024-2026.md]]
+- Question + 8 Findings + Files touched + 6 Lessons + 5 Open questions
+- confidence 0.9, sources 12 (Hansen·SV2A·NeuroEXPLORER·neuromaps·OpenNeuroPET·Jülich + Tuncel·Beliveau·Tokala 등 papers)
+- v2 frontmatter (relations: uses pet-measurement-physics, depends_on neurotransmitter-atlas-research)
+
+**부수 갱신**:
+- [[index]] Syntheses 섹션에 등재
+- 잠재 후속 작업 5개 식별 (SV2A 통합, D2 교체, modality 분리 UI 등)
+
+**가치**: SeeBrain이 Hansen 2022만 보던 시야를 2024-2026 PET 생태계 전체로 확장. 특히 SV2A atlas는 cerebellum 회색 처리(우리 직전 작업)를 데이터화로 대체할 수 있는 즉시 가용 자산.

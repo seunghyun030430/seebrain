@@ -30,6 +30,7 @@
 | [[mesh-compression-options|Mesh Compression Options]] | Draco vs Meshopt, 양자화 옵션, 디코더 크기 비교 |
 | [[brain-shading-techniques|Brain Shading Techniques]] | Curvature-coded shading. Gyri 밝게 / Sulci 어둡게 |
 | [[neurochemical-entity-schema|Neurochemical Entity Schema]] | transmitter·receptor·neuron 문서와 코드 데이터를 맞추는 공용 스키마 |
+| [[pet-measurement-physics|PET Measurement Physics]] | coincidence detection·attenuation·TOF·BPND·reference region — Hansen overlay 이해 기반 |
 
 ## Pipeline (우리 빌드 파이프라인)
 

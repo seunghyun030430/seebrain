@@ -694,3 +694,25 @@ faces = faces[:, [0, 2, 1]]   # CW → CCW
 - [[hot]] "현재 초점" 응축, 미완 작업에 v2 마이그레이션 항목 추가
 
 **가치**: 다음 세션에서 "왜 AGENTS가 이 모양이고 wiki schema가 v2인가"를 chat history 없이 알 수 있게 됨. handbook의 6 lessons는 다른 프로젝트로 transfer 가능한 형태로 추출됨.
+
+## [2026-04-20] ingest | concept page — PET measurement physics
+
+**발단**: 사용자 질문 3개 (소뇌 자체의 receptor 측정법 / 511 keV 광자가 뇌 통과 가능한가 / TOF 시간차로 위치 잡으면 오차 큰가) → 각자 깊이 파면 PET 전체 측정 chain을 한 자리에 정리할 가치 있음.
+
+**산물**: [[pet-measurement-physics|concepts/pet-measurement-physics.md]]
+- 한 문단 요약 + 핵심 사실 6개
+- 10개 세부 섹션 (tracer 화학 / 양전자 소멸 / coincidence detection / TOF / attenuation / reconstruction / BPND 정의 / V_ND 두 가지 길 / reference region 가정 / cerebellum 자체 측정법)
+- caveats 6종 + 참고링크 10개
+- v2 frontmatter (confidence 0.9, sources_count 8)
+
+**핵심 수치 검증**:
+- 연부조직 511 keV 선형감쇠계수 μ ≈ 0.096 cm⁻¹ → HVL 7.2 cm → 뇌 15cm 통과 시 24% 통과
+- Coincidence window 6-12 ns vs TOF resolution 200-500 ps — 두 시간 개념 분리
+- TOF 위치 FWHM = c·Δt/2 → 500ps→7.5cm, 200ps→3cm (점이 아닌 가우시안)
+- 511 keV에서 99.7% Compton scattering — 광자 흡수 안 됨 → attenuation correction 필수
+
+**부수 갱신**:
+- [[index]] Concepts 섹션에 등재
+- [[neurotransmitter-atlas-research]] 가 sources에 등록되어 양방향 참조
+
+**가치**: SeeBrain의 cerebellum 빈칸 caveat을 "PET이 reference region을 쓰는 본질적 이유"까지 거슬러 설명할 수 있게 됨. 추후 ReceptorPanel UI 캡션·tooltip 작성 시 신뢰 출처로 활용 가능.

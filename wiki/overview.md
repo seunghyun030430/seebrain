@@ -1,6 +1,26 @@
 ---
 type: synthesis
-updated: 2026-04-17
+updated: 2026-04-20
+last_confirmed: 2026-04-20
+confidence: 0.92
+sources_count: 8
+sources:
+  - "[[fsaverage6]]"
+  - "[[icbm152-brainstorm]]"
+  - "[[desikan-killiany-atlas]]"
+  - "[[asset-pipeline]]"
+  - "[[001-mesh-source]]"
+  - "[[002-coordinate-convention]]"
+  - "[[003-vertex-color-packing]]"
+  - "[[004-compression-plan]]"
+relations:
+  uses:
+    - "[[asset-pipeline]]"
+    - "[[render-architecture]]"
+  depends_on:
+    - "[[fsaverage6]]"
+    - "[[icbm152-brainstorm]]"
+tags: [pipeline, current-state]
 ---
 
 # SeeBrain 해부학 파이프라인 — 현재 상태 Synthesis

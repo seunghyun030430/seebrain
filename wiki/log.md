@@ -612,3 +612,37 @@ faces = faces[:, [0, 2, 1]]   # CW → CCW
 - `src/data/brain-regions.ts` — 헤더 주석 수정
 - `src/components/canvas/Subcortical.tsx` — stale 주석 정리
 - `wiki/hot.md`, `wiki/overview.md` — 미완 작업 목록 갱신
+
+## [2026-04-20] schema | wiki v2 전면 개편
+
+**발단**: [[../llm-wiki-v2|llm-wiki-v2.md]] 의 lifecycle·typed graph·consolidation tier 아이디어를 SeeBrain wiki에 적용. Phase 1 (스키마 변경 + 슬래시 커맨드 갱신 + exemplar 마이그레이션) 실행, Phase 3 (하이브리드 검색·이벤트 훅) 보류.
+
+**스키마 변경** ([[CLAUDE-WIKI]] v2):
+- 새 frontmatter 필드: `last_confirmed`(망각곡선용), 수치 `confidence: 0.0~1.0` (legacy `high/medium/low`도 readable), `sources_count`, typed `relations: { uses, depends_on, contradicts, supersedes, superseded_by }`
+- Confidence 수치 가이드 (0.95+ 표준정의 / 0.75+ 다중출처 / 0.5+ 단일출처 / 0.3+ 추정 / <0.3 폐기 후보)
+- Consolidation 4계층 명시화: hot=working, log=episodic, entities·concepts·syntheses=semantic, pipeline·decisions=procedural. 승격 규칙 정의
+- Supersession 패턴: 옛 주장 삭제 금지, `> [!note] superseded` 블록 + 양쪽 frontmatter 호혜 등록
+- 망각곡선 정책: 6개월+ low confidence → stale, 12개월+ 인용 0 → 폐기 후보, ADR은 24개월 관대
+
+**슬래시 커맨드 갱신** (`.claude/commands/`):
+- `wiki-ingest.md` — v2 frontmatter 작성, supersession 우선 처리, 승격 판단 절차
+- `wiki-lint.md` — 신규 검사 7종 추가 (마이그레이션 후보, stale/망각곡선, supersession 미전파, relations 비대칭, contradiction 미해결, log.md 비대, 승격 후보)
+- `wiki-distill.md` (신규) — Crystallization. 흩어진 작업 흐름 → 단일 synthesis로 응축. Question/Findings/Files touched/Lessons/Open questions 구조
+
+**Exemplar 마이그레이션**:
+- [[overview]] — 8 sources, confidence 0.92, relations.uses/depends_on 표시
+- [[dopamine]] — 2 sources, confidence 0.92, relations.uses=[[dopamine-receptor]] 등
+
+나머지 95+ 페이지는 일괄 마이그레이션 안 함 — `/wiki-lint`가 마이그레이션 후보로 점진 surface하면 그때 ingest.
+
+**부작용**:
+- [[index]] Workflow 섹션 갱신 — v2 적용 안내 + `/wiki-distill` 등재
+- [[hot]] 5번 미완 작업 추가됨 (옛 procedural 흔적 점검) — 다음 lint 실행으로 처리
+
+**검증**:
+- 슬래시 커맨드 4종 등록 확인 (skill listing에 wiki-distill 등장)
+- exemplar 페이지 frontmatter parse 가능 (Obsidian Dataview 호환)
+
+**보류 (Phase 3)**:
+- 하이브리드 검색 (BM25+vector+graph) — 현 ~111 페이지가 임계점 미달, 200+에서 재검토
+- 이벤트 훅 (on-session-end → hot 자동 갱신, on-write → index 재생성) — Claude Code hooks 활용 가능하지만 안정화 후

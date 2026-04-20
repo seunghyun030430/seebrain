@@ -1,11 +1,19 @@
 ---
 type: entity
-aka: [dopamine, 도파민, dopaminergic signaling]
-updated: 2026-04-17
-tags: [neurotransmitter, monoamine, modulatory]
+aka: [dopamine, 도파민, dopaminergic signaling, DA]
+updated: 2026-04-20
+last_confirmed: 2026-04-20
+confidence: 0.92
+sources_count: 2
 sources:
   - "[[neurotransmitter-canon-40]]"
   - "[[neurotransmitter-atlas-research]]"
+relations:
+  uses:
+    - "[[dopamine-receptor]]"
+  depends_on:
+    - "[[dopaminergic-neuron]]"
+tags: [neurotransmitter, monoamine, modulatory]
 ---
 
 # 도파민 (Dopamine)

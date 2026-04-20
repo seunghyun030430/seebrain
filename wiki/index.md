@@ -75,6 +75,9 @@
 
 ## Workflow
 
-- [`.claude/commands/wiki-ingest.md`](../.claude/commands/wiki-ingest.md) — 새 자료 흡수
+스키마 v2 적용 (2026-04-20). 신규 페이지는 v2 frontmatter (`last_confirmed`, 수치 confidence, `sources_count`, typed `relations`). 기존 페이지는 `/wiki-lint`가 마이그레이션 후보로 점진 식별. 상세는 [[CLAUDE-WIKI]].
+
+- [`.claude/commands/wiki-ingest.md`](../.claude/commands/wiki-ingest.md) — 새 자료 흡수 (v2 schema 작성)
 - [`.claude/commands/wiki-query.md`](../.claude/commands/wiki-query.md) — 질문 응답 + filed-back
-- [`.claude/commands/wiki-lint.md`](../.claude/commands/wiki-lint.md) — 건강 검진
+- [`.claude/commands/wiki-lint.md`](../.claude/commands/wiki-lint.md) — 건강 검진 + 마이그레이션 후보
+- [`.claude/commands/wiki-distill.md`](../.claude/commands/wiki-distill.md) — Crystallization (작업 흐름 → synthesis)

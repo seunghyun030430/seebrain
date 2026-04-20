@@ -109,10 +109,6 @@ export function BrainCortex({
     // fraction of the active overlay's range go translucent so high-density
     // regions read as 3D volumetric blobs against a see-through cortex.
     mat.userData.uThreshold = { value: 0 };
-    // Per-hemisphere explode offset (world-space X). Right hemisphere
-    // shifts +X, left shifts -X. Scaled by uExplodeScale (SeeBrain units
-    // = MNI mm / 10, so 1.0 here = ~10mm split).
-    mat.userData.uExplode = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uAtlasBlend = mat.userData.uAtlasBlend;
@@ -131,20 +127,21 @@ export function BrainCortex({
       shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
       shader.uniforms.uColormapId = mat.userData.uColormapId;
       shader.uniforms.uThreshold = mat.userData.uThreshold;
-      shader.uniforms.uExplode = mat.userData.uExplode;
 
       // COLOR_0.rgb carries the DK atlas color, COLOR_0.a carries
       // normalized sulcal depth. _REGION is a custom per-vertex float
       // (structureIndex 0..35) used for picking-highlight.
       // We declare `color` and `_REGION` ourselves (vertexColors:false on
       // the material means Three.js won't auto-declare `color`).
+      // 분해도는 BrainCortex 본문에서 `<group position>`으로 반구별로 적용
+      // (CPU/GPU 동시 이동하므로 raycast picking이 셰이더 변위를 놓치지 않음).
+      // 따라서 셰이더는 더 이상 uExplode로 vertex를 밀지 않는다.
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
            attribute vec4 color;
            attribute float _region;
-           uniform float uExplode;
            varying vec3 vRegionColor;
            varying float vSulc;
            varying float vRegionIdx;
@@ -159,19 +156,9 @@ export function BrainCortex({
            // Hemisphere flag: MNI +X = right, so a positive x-coordinate
            // identifies the right-hemisphere primitive.
            vIsRight = step(0.0001, position.x);
-           // Pass MNI mm position to the fragment shader. vMni stays at
-           // the un-exploded anatomical position so the voxel lookup hits
-           // the correct MNI coordinate even when the vertex has been
-           // translated by explode.
+           // Un-exploded anatomical 좌표를 voxel lookup에 쓰기 위해
+           // local position을 그대로 mm로 환산해 보낸다.
            vMni = position * 10.0;`
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `vec3 transformed = vec3(position);
-           // 분해도 — 각 반구를 rigid block으로 ±X로 슬라이드. uExplode는
-           // factor × HEMI_EXPLODE_MAG가 이미 곱해진 변위(utils/explode.ts).
-           float hemiSign = (vIsRight > 0.5) ? 1.0 : -1.0;
-           transformed.x += hemiSign * uExplode;`
         );
 
       shader.fragmentShader = shader.fragmentShader
@@ -444,26 +431,8 @@ export function BrainCortex({
       polygonOffsetUnits: 1,
     });
 
-    // 분해도에 pial과 같이 따라가도록 vertex shader에 hemisphere X-split을
-    // 주입 — pial과 동일 상수(≈8.055, utils/explode.ts의 반구 explode
-    // magnitude).
-    mat.userData.uExplode = { value: 0 };
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uExplode = mat.userData.uExplode;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-           uniform float uExplode;`
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `vec3 transformed = vec3(position);
-           float hemiSign = step(0.0001, position.x) > 0.5 ? 1.0 : -1.0;
-           transformed.x += hemiSign * uExplode;`
-        );
-    };
-
+    // 분해도는 BrainCortex 본문에서 반구별 `<group position>`으로 적용하므로
+    // whiteMaterial은 shader 변경이 필요없다.
     return mat;
   }, []);
 
@@ -471,35 +440,43 @@ export function BrainCortex({
   // alpha branch; explode goes to both pial and white-matter vertex
   // shaders so the two surfaces split together.
   useEffect(() => {
-    const u = pialMaterial.userData;
-    u.uThreshold.value = overlayThreshold;
-    // uExplode uniform 스토어: factor × HEMI_EXPLODE_MAG. Shader는 곱셈
-    // 없이 바로 vertex에 더한다. (utils/explode.ts에서 공식 관리.)
-    const hemiMag = explodeFactor * HEMI_EXPLODE_MAG;
-    u.uExplode.value = hemiMag;
-    whiteMaterial.userData.uExplode.value = hemiMag;
+    pialMaterial.userData.uThreshold.value = overlayThreshold;
     if (overlayThreshold > 0.01 && pialMaterial.opacity > 0.99) {
       pialMaterial.transparent = true;
     }
     pialMaterial.needsUpdate = true;
-  }, [overlayThreshold, explodeFactor, pialMaterial, whiteMaterial]);
+  }, [overlayThreshold, pialMaterial]);
+
+  // 분해도에 반구별 offset. factor × HEMI_EXPLODE_MAG 만큼 ±X로 밀어
+  // CPU 지오메트리(picking)와 GPU 렌더 위치를 함께 이동시킨다.
+  const hemiDelta = explodeFactor * HEMI_EXPLODE_MAG;
 
   // Collect ONLY the cortex primitives from the loaded scene. Previously the
   // traversal used `else pial.push(...)` as the fallback, which swept the
   // Subcortical node's 17 meshes into the pial list too — those ended up
   // being rendered both here and in <Subcortical>, producing identical
   // overlapping geometry that z-fought as soon as the camera moved.
-  const { pialGeoms, whiteGeoms } = useMemo(() => {
-    const pial: THREE.BufferGeometry[] = [];
-    const white: THREE.BufferGeometry[] = [];
+  //
+  // Pial/White 각각 `lh_*`, `rh_*` 2개의 pure-hemisphere primitive로 구성
+  // (scripts/gifti-to-glb.mjs). Hemisphere 판정은 첫 vertex x 좌표의 부호.
+  // 분해도는 각 primitive를 개별 `<group position>`으로 감싸 CPU/GPU를
+  // 동시에 밀어 raycast picking이 셰이더 변위를 놓치지 않게 한다.
+  type HemiGeom = { geom: THREE.BufferGeometry; hemi: 'L' | 'R' };
+  const { pialMeshes, whiteMeshes } = useMemo(() => {
+    const pial: HemiGeom[] = [];
+    const white: HemiGeom[] = [];
     gltf.scene.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       const parentName = obj.parent?.name ?? '';
-      if (parentName === 'Cortex_Pial') pial.push(obj.geometry);
-      else if (parentName === 'Cortex_White') white.push(obj.geometry);
-      // Anything else (Subcortical, future nodes) is ignored here.
+      if (parentName !== 'Cortex_Pial' && parentName !== 'Cortex_White') return;
+      const pos = obj.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+      const firstX = pos ? pos.getX(0) : 0;
+      const hemi: 'L' | 'R' = firstX > 0 ? 'R' : 'L';
+      const entry: HemiGeom = { geom: obj.geometry, hemi };
+      if (parentName === 'Cortex_Pial') pial.push(entry);
+      else white.push(entry);
     });
-    return { pialGeoms: pial, whiteGeoms: white };
+    return { pialMeshes: pial, whiteMeshes: white };
   }, [gltf]);
 
   // Very subtle breathing animation — signals "live" without being distracting
@@ -541,8 +518,16 @@ export function BrainCortex({
       setSelectedDkRegion(dkIdx);
       return;
     }
-    const worldPos: [number, number, number] = [e.point.x, e.point.y, e.point.z];
-    const region = resolveDkPick(entry.name, entry.id, entry.color, worldPos);
+    // e.point는 반구 group(±hemiDelta)이 적용된 world 좌표다. synthesized
+    // DK region의 position은 MNI(un-exploded) frame을 요구하므로 hemisphere
+    // 부호를 빼 원위치로 되돌린다.
+    const hemiSign = e.point.x >= 0 ? 1 : -1;
+    const mniPos: [number, number, number] = [
+      e.point.x - hemiSign * hemiDelta,
+      e.point.y,
+      e.point.z,
+    ];
+    const region = resolveDkPick(entry.name, entry.id, entry.color, mniPos);
 
     // Toggle: clicking the already-selected DK region deselects everything
     if (
@@ -561,41 +546,49 @@ export function BrainCortex({
   return (
     <group>
       <group ref={pialRef}>
-        {pialGeoms.map((geom, i) => (
-          <mesh
+        {pialMeshes.map(({ geom, hemi }, i) => (
+          <group
             key={`pial-${i}`}
-            geometry={geom}
-            material={pialMaterial}
-            renderOrder={2}
-            onPointerMove={(e) => {
-              e.stopPropagation();
-              setHoveredDkRegion(dkFromEvent(e));
-            }}
-            onPointerOut={() => {
-              setHoveredDkRegion(null);
-              document.body.style.cursor = 'auto';
-            }}
-            onPointerOver={() => {
-              document.body.style.cursor = 'pointer';
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              const idx = dkFromEvent(e);
-              if (idx == null) return;
-              handleClick(e, idx);
-            }}
-          />
+            position={[hemi === 'R' ? hemiDelta : -hemiDelta, 0, 0]}
+          >
+            <mesh
+              geometry={geom}
+              material={pialMaterial}
+              renderOrder={2}
+              onPointerMove={(e) => {
+                e.stopPropagation();
+                setHoveredDkRegion(dkFromEvent(e));
+              }}
+              onPointerOut={() => {
+                setHoveredDkRegion(null);
+                document.body.style.cursor = 'auto';
+              }}
+              onPointerOver={() => {
+                document.body.style.cursor = 'pointer';
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                const idx = dkFromEvent(e);
+                if (idx == null) return;
+                handleClick(e, idx);
+              }}
+            />
+          </group>
         ))}
       </group>
 
       {showWhiteMatter &&
-        whiteGeoms.map((geom, i) => (
-          <mesh
+        whiteMeshes.map(({ geom, hemi }, i) => (
+          <group
             key={`white-${i}`}
-            geometry={geom}
-            material={whiteMaterial}
-            renderOrder={1}
-          />
+            position={[hemi === 'R' ? hemiDelta : -hemiDelta, 0, 0]}
+          >
+            <mesh
+              geometry={geom}
+              material={whiteMaterial}
+              renderOrder={1}
+            />
+          </group>
         ))}
     </group>
   );

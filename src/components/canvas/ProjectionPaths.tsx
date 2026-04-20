@@ -45,10 +45,18 @@ interface PathGeom {
   tubeGeom: THREE.TubeGeometry;
 }
 
-function regionPosition(id: string): THREE.Vector3 | null {
+// 분해(explode) 시 cortex·subcortex·region 마커 모두 방사형으로 factor×4.0
+// 밀려나는데, projection endpoint도 같은 변환을 따라가야 경로가 region과
+// 붙은 채로 벌어진다.
+function regionPosition(id: string, explodeFactor: number): THREE.Vector3 | null {
   const r = BRAIN_REGIONS.find((x) => x.id === id);
   if (!r) return null;
-  return new THREE.Vector3(r.position[0], r.position[1], r.position[2]);
+  const [x, y, z] = r.position;
+  if (explodeFactor === 0) return new THREE.Vector3(x, y, z);
+  const len = Math.hypot(x, y, z);
+  if (len < 1e-6) return new THREE.Vector3(x, y, z);
+  const scale = 1 + (explodeFactor * 4.0) / len;
+  return new THREE.Vector3(x * scale, y * scale, z * scale);
 }
 
 function transmitterColor(id: string): THREE.Color {
@@ -71,14 +79,14 @@ function buildCurve(a: THREE.Vector3, b: THREE.Vector3): THREE.CatmullRomCurve3 
   return new THREE.CatmullRomCurve3([a, c1, c2, b], false, 'centripetal');
 }
 
-function buildPathGeoms(projections: Projection[]): PathGeom[] {
+function buildPathGeoms(projections: Projection[], explodeFactor: number): PathGeom[] {
   const out: PathGeom[] = [];
   for (const p of projections) {
-    const src = regionPosition(p.sourceId);
+    const src = regionPosition(p.sourceId, explodeFactor);
     if (!src) continue;
     const color = transmitterColor(p.transmitter);
     for (const tid of p.targetIds) {
-      const tgt = regionPosition(tid);
+      const tgt = regionPosition(tid, explodeFactor);
       if (!tgt) continue;
       const curve = buildCurve(src, tgt);
       const radius = TUBE_RADIUS_BASE * (0.6 + 0.2 * p.strength);
@@ -98,6 +106,7 @@ function buildPathGeoms(projections: Projection[]): PathGeom[] {
 export function ProjectionPaths() {
   const highlightedTransmitter = useBrainStore((s) => s.highlightedTransmitter);
   const activeOverlay = useBrainStore((s) => s.activeOverlay);
+  const explodeFactor = useBrainStore((s) => s.explodeFactor);
 
   // Which projections are visible? An active PET overlay wins → hide
   // everything (curves would clash with the voxel heatmap). Otherwise
@@ -109,7 +118,7 @@ export function ProjectionPaths() {
     return PROJECTIONS.filter((p) => p.transmitter === highlightedTransmitter);
   }, [highlightedTransmitter, activeOverlay]);
 
-  const paths = useMemo(() => buildPathGeoms(visible), [visible]);
+  const paths = useMemo(() => buildPathGeoms(visible, explodeFactor), [visible, explodeFactor]);
 
   // Phase buffer — one float per particle, storing current t in [0,1).
   // Offset by path index so particles don't all start at the same point.

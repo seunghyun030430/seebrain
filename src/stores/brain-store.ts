@@ -68,6 +68,9 @@ interface BrainState {
   showWhiteMatter: boolean;
   showRegionMarkers: boolean;
 
+  // Sidebar tab — lifted into the store so shareable URL hash can restore it.
+  activeTab: 'anatomy' | 'molecules' | 'imaging' | 'scenarios';
+
   // Simulation
   isSimulating: boolean;
   simulationSpeed: number;
@@ -102,6 +105,7 @@ interface BrainState {
   setActiveScenario: (scenario: string | null) => void;
   setRegionActivation: (id: string, level: number) => void;
   resetActivations: () => void;
+  setActiveTab: (t: 'anatomy' | 'molecules' | 'imaging' | 'scenarios') => void;
 }
 
 export const useBrainStore = create<BrainState>((set) => ({
@@ -130,6 +134,7 @@ export const useBrainStore = create<BrainState>((set) => ({
   simulationSpeed: 1,
   activeScenario: null,
   regionActivations: new Map(),
+  activeTab: 'anatomy',
 
   selectRegion: (region) => set({ selectedRegion: region }),
   setHoveredRegion: (id) => set({ hoveredRegion: id }),
@@ -201,4 +206,5 @@ export const useBrainStore = create<BrainState>((set) => ({
   }),
 
   resetActivations: () => set({ regionActivations: new Map(), isSimulating: false, activeScenario: null }),
+  setActiveTab: (t) => set({ activeTab: t }),
 }));

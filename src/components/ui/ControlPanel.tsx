@@ -48,10 +48,30 @@ const C = {
 };
 
 export function ControlPanel() {
-  const [tab, setTab] = useState<TabId>('anatomy');
+  const tab = useBrainStore((s) => s.activeTab);
+  const setTab = useBrainStore((s) => s.setActiveTab);
   const [searchQuery, setSearchQuery] = useState('');
+  const [copyToast, setCopyToast] = useState(false);
   const isMobile = useIsMobile();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopyToast(true);
+      setTimeout(() => setCopyToast(false), 1500);
+    } catch {
+      // clipboard API 거부 시 fallback
+      const el = document.createElement('textarea');
+      el.value = window.location.href;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      setCopyToast(true);
+      setTimeout(() => setCopyToast(false), 1500);
+    }
+  };
 
   const selectRegion = useBrainStore((s) => s.selectRegion);
   const searchResults =
@@ -70,7 +90,7 @@ export function ControlPanel() {
         left: 0,
         right: 0,
         bottom: 0,
-        maxHeight: '82vh',
+        maxHeight: 'calc(82vh - 50px)',
         display: 'flex',
         flexDirection: 'column',
         background: C.bg,
@@ -95,7 +115,7 @@ export function ControlPanel() {
         top: 16,
         left: 16,
         width: 320,
-        maxHeight: 'calc(100vh - 32px)',
+        maxHeight: 'calc(100vh - 32px - 50px)',
         display: 'flex',
         flexDirection: 'column',
         background: C.bg,
@@ -180,21 +200,45 @@ export function ControlPanel() {
             padding: '18px 18px 14px',
             borderBottom: `1px solid ${C.border}`,
             flexShrink: 0,
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 10,
           }}
         >
-          <div
+          <div>
+            <div
+              style={{
+                fontSize: 19,
+                fontWeight: 650,
+                color: C.textPrimary,
+                letterSpacing: '-0.01em',
+              }}
+            >
+              <span style={{ color: C.accent }}>See</span>Brain
+            </div>
+            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>
+              Human Brain Digital Twin
+            </div>
+          </div>
+          <button
+            onClick={copyShareLink}
+            title="현재 상태 링크 복사"
             style={{
-              fontSize: 19,
-              fontWeight: 650,
-              color: C.textPrimary,
-              letterSpacing: '-0.01em',
+              padding: '6px 10px',
+              fontSize: 11,
+              fontWeight: 500,
+              borderRadius: 7,
+              border: `1px solid ${C.border}`,
+              background: copyToast ? C.accentSoft : 'rgba(255,255,255,0.04)',
+              color: copyToast ? C.accent : C.textSecondary,
+              cursor: 'pointer',
+              transition: 'all 0.15s',
+              whiteSpace: 'nowrap',
             }}
           >
-            <span style={{ color: C.accent }}>See</span>Brain
-          </div>
-          <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>
-            Human Brain Digital Twin
-          </div>
+            {copyToast ? '✓ 복사됨' : '🔗 공유'}
+          </button>
         </div>
 
         {/* Search — always visible */}
@@ -347,21 +391,6 @@ export function ControlPanel() {
           {tab === 'scenarios' && <ScenariosTab />}
         </div>
 
-        {/* Footer */}
-        <div
-          style={{
-            padding: '10px 18px',
-            borderTop: `1px solid ${C.border}`,
-            fontSize: 10,
-            color: C.textMuted,
-            display: 'flex',
-            justifyContent: 'space-between',
-            flexShrink: 0,
-          }}
-        >
-          <span>{BRAIN_REGIONS.length} regions · MNI152</span>
-          <span>WebGL</span>
-        </div>
       </div>
     </>
   );

@@ -2,8 +2,10 @@
 type: concept
 aka: [annot, aparc.annot, FreeSurfer annotation]
 updated: 2026-04-17
+last_confirmed: 2026-04-17
+confidence: 0.95
+sources_count: 0
 tags: [format, parcellation, parser]
-confidence: high
 ---
 
 # FreeSurfer Annot Format (`.annot`)

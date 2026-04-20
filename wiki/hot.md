@@ -9,12 +9,7 @@ updated: 2026-04-20
 
 ## 현재 초점
 
-[[overview|해부학 파이프라인]] 완성 + wiki 운영 안정화 단계. 직전 세션(2026-04-20)에서 **루트 문서 체계 전면 개편**:
-- `AGENTS.md` 전면 재작성 (옛 procedural toy 시절 내용 → 현 fsaverage6+DK picking+Meshopt 상태 반영, 138줄). 옛 축 변환 룰(`pos.setXYZ(x, z, -y)`) 제거 — D002 위반이었음
-- `ROADMAP.md` 신규 (완료/단기/중기/장기 4단)
-- `agents-md-handbook.md` 신규 — AGENTS.md 작성·유지 원칙 일반화 (다른 프로젝트 복사 가능)
-- `README.md` 마이크로 패치 (handbook + ROADMAP 링크)
-- `llm-wiki-v2.md` 신규 — wiki 시스템 v2 방향성(lifecycle·typed graph·자동화) 참고 문서
+[[overview|해부학 파이프라인]] 완성 + wiki 운영 안정화 단계. 2026-04-20 **문서 시스템 전면 개편 + wiki v2 schema 적용** 완료 — 응축본은 [[doc-system-overhaul-2026-04|2026-04 doc overhaul distill]]. 다음 작업은 v2 점진 마이그레이션 또는 새 신경과학 source ingest.
 
 ## 최근 결정
 
@@ -32,12 +27,13 @@ updated: 2026-04-20
 2. 역방향 — ControlPanel 검색으로 region 선택 시 cortex도 하이라이트 (`DK_TO_REAL` 확장으로 역방향 테이블 재료는 충분)
 3. Cortex LOD (모바일용 fsaverage5 swap)
 4. Connection 렌더 데이터를 DK 영역 기반으로 재구축
-5. wiki/ 안에 옛 "65 region procedural" 흔적 stale 검사 (`/wiki-lint`로) — AGENTS.md만 갱신했고 wiki는 미점검
+5. v2 schema 점진 마이그레이션 — 124 페이지 중 121 페이지 v2 필드 미적용. legacy `confidence: high|medium|low` 12개 일괄 변환은 안전 (사용자 승인 후). 나머지는 `/wiki-ingest` reinforce할 때마다 추가
+6. `wiki/hot.md:39-40` BrainCortex/Subcortical 끊어진 wikilink 패치 — 실제 .tsx 경로로 교체 (lint 보고 [2026-04-20])
 
 ## 현재 파일 구조 (자주 건드리는 것)
 
-- [[BrainCortex|`src/components/canvas/BrainCortex.tsx`]] — 피질 GLB 로드 + 커스텀 셰이더
-- [[Subcortical|`src/components/canvas/Subcortical.tsx`]] — 피질하 17개 mesh primitive 개별 렌더
+- [`src/components/canvas/BrainCortex.tsx`](../src/components/canvas/BrainCortex.tsx) — 피질 GLB 로드 + 커스텀 셰이더
+- [`src/components/canvas/Subcortical.tsx`](../src/components/canvas/Subcortical.tsx) — 피질하 17개 mesh primitive 개별 렌더
 - [[asset-pipeline|`scripts/gifti-to-glb.mjs`]] — Node 빌드 파이프 (fsaverage + DK + subcortical → brain.glb)
 - [[asset-pipeline|`scripts/extract-subcortical.py`]] — Python 단계 (Brainstorm mat → json)
 - `public/meshes/brain.glb` — 7.49MB, Meshopt 압축 적용됨 (원본 15.78MB)

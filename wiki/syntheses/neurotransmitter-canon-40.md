@@ -9,7 +9,9 @@ sources:
 related:
   - "[[reference-platforms]]"
 updated: 2026-04-17
-confidence: high
+last_confirmed: 2026-04-17
+confidence: 0.85
+sources_count: 4
 filed_from_query: true
 ---
 

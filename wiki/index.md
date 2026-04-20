@@ -53,6 +53,7 @@
 
 | 페이지 | 한줄 요약 |
 |---|---|
+| [[doc-system-overhaul-2026-04|Doc System Overhaul (2026-04)]] | AGENTS·ROADMAP·handbook·wiki v2 schema 전면 개편 distill — 6 lessons |
 | [[similar-projects-landscape|Similar Projects Landscape]] | SeeBrain과 비슷한 atlas/교육/시각화 서비스 비교와 포지셔닝 |
 | [[platform-capability-matrix|Platform Capability Matrix]] | 참조 플랫폼별 parcellation·connectivity·layer·재사용성 비교표 |
 | [[neurotransmitter-atlas-research|Neurotransmitter Atlas Research]] | 학술 카탈로그 + 데이터 소스(Hansen 2022 PET) + Tier A/B/C 구현 계획 |

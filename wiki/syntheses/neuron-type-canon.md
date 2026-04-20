@@ -4,7 +4,9 @@ aka: [neuron canon, neuron type wiki, 주요 뉴런 타입]
 sources:
   - "[[neurotransmitter-canon-40]]"
 updated: 2026-04-17
-confidence: high
+last_confirmed: 2026-04-17
+confidence: 0.85
+sources_count: 1
 filed_from_query: true
 ---
 

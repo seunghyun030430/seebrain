@@ -1,7 +1,9 @@
 ---
 type: synthesis
 updated: 2026-04-17
-confidence: medium
+last_confirmed: 2026-04-17
+confidence: 0.6
+sources_count: 2
 sources: [[reference-platforms]] [[similar-projects-landscape]]
 filed_from_query: true
 tags: [competitive-landscape, matrix, product-positioning, licensing]

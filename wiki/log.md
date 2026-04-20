@@ -26,7 +26,7 @@
 
 ## [2026-04-17] ingest | llm-wiki.md 패턴 도입, wiki/ 구조 생성
 
-위 작업 직후 사용자가 [[llm-wiki|llm-wiki 패턴]]을 적용해 세션에서 쌓은 지식 체계화 요청. 이 wiki 디렉토리, 스키마 ([[CLAUDE-WIKI|CLAUDE-WIKI.md]]), index, log, overview, 그리고 entities/concepts/decisions/pipeline/sources 서브디렉토리 각 페이지 작성.
+위 작업 직후 사용자가 [llm-wiki 패턴](../llm-wiki.md)을 적용해 세션에서 쌓은 지식 체계화 요청. 이 wiki 디렉토리, 스키마 ([[CLAUDE-WIKI|CLAUDE-WIKI.md]]), index, log, overview, 그리고 entities/concepts/decisions/pipeline/sources 서브디렉토리 각 페이지 작성.
 
 ## [2026-04-17] refactor | 커뮤니티 조사 후 최소 개선 — Obsidian 친화
 
@@ -646,3 +646,51 @@ faces = faces[:, [0, 2, 1]]   # CW → CCW
 **보류 (Phase 3)**:
 - 하이브리드 검색 (BM25+vector+graph) — 현 ~111 페이지가 임계점 미달, 200+에서 재검토
 - 이벤트 훅 (on-session-end → hot 자동 갱신, on-write → index 재생성) — Claude Code hooks 활용 가능하지만 안정화 후
+
+## [2026-04-20] lint | 전체 — 124 files, v2 transition 상태
+
+**Scope**: `wiki/` 전체 (124 .md). v2 schema overhaul 직후 baseline.
+
+### 🔴 즉시 조치 (3)
+- **끊어진 wikilink** `[[BrainCortex]]`, `[[Subcortical]]` — `wiki/hot.md:39-40`. 직전 cleanup commit으로 stub 파일 삭제됨. `.tsx` 실제 경로로 교체 권장 (`[BrainCortex.tsx](../src/components/canvas/BrainCortex.tsx)`)
+- **끊어진 wikilink** `[[llm-wiki]]` — `wiki/log.md:29`. llm-wiki.md가 wiki/ 가 아니라 repo root에 있음. 옛 세션 기록이라 외부 markdown link로 교체 권장
+
+### 🟡 검토 권장
+
+**v1→v2 마이그레이션 후보 (121 / 124 페이지, 97.6%)** — v2 필드 미적용:
+- `confidence` legacy 문자열 (`high|medium|low`) — 12 페이지 (concepts/* 6, syntheses/* 6). 수치 매핑 (`high→0.85`, `medium→0.6`, `low→0.3`)
+- `confidence` 자체 누락 — 97 entities + decisions 4 + sources 2 + pipeline 2 + inbox README 등
+- `last_confirmed` 누락 — 121 페이지 (overview·dopamine·CLAUDE-WIKI 제외)
+- `sources_count` 누락 — 121 페이지 동일
+
+**비대 페이지 (1)**:
+- `log.md` — 686줄. 300줄 임계 초과지만 1000줄 archive 임계 미달. 시간순 이벤트라 분리 보류. 분기 말 (Q2 종료) `log-archive/2026-Q1.md` + `log-archive/2026-Q2.md` 후보
+
+### 🟢 참고
+- **끊어진 링크 외 구조 오류 0** — index 정합·orphan 없음 (97 entities는 3 canon 허브로 색인됨)
+- **inbox 적체 0** — README.md만 존재
+- **hot.md 신선도 OK** — 당일 갱신 (2026-04-20)
+- **승격/contradiction/supersession 미전파 검사**: v2 필드 미적용 페이지가 다수라 검출 데이터 부족. 마이그레이션 후 재실행 권장
+
+### 제안 액션 (우선순위)
+1. **`wiki/hot.md` + `wiki/log.md` 끊어진 링크 즉시 패치** (5분)
+2. **legacy confidence 12개 일괄 마이그레이션** — 문자열 → 수치 (스크립트 또는 수동 sed). 위험도 낮음 (수치 매핑 결정적). 사용자 승인 필요
+3. **점진 마이그레이션** — 향후 `/wiki-ingest`로 페이지 reinforce할 때마다 v2 필드 추가. 일괄 시도 비추천 (`last_confirmed`·`sources_count`가 페이지마다 다르므로 자동화 어려움)
+4. **분기 말 log archive** — 6월 말경 `log-archive/2026-Q1.md` 분리
+
+**메모**: relations·supersession·contradiction·승격 후보 검사는 v2 필드가 보편화되어야 의미 있음. 현재는 baseline 측정만 가능.
+
+## [2026-04-20] distill | doc system overhaul — 6 events → synthesis
+
+**Scope**: 같은 날 진행된 4개 commit (`458e6b7` AGENTS overhaul, `bfa4e34` stub cleanup, `472a505` wiki v2, lint 결과)을 단일 synthesis로 응축.
+
+**산물**: [[doc-system-overhaul-2026-04|syntheses/doc-system-overhaul-2026-04.md]]
+- Question 1개, Findings 6개, Files touched 13건, Lessons 6개, Open questions 5개
+- confidence 0.95 (모든 출처가 같은 작업 흐름에서 일관)
+- v2 frontmatter 적용 (sources_count: 6, relations.depends_on: [[../llm-wiki-v2]])
+
+**부수 갱신**:
+- [[index]] syntheses 섹션에 등재
+- [[hot]] "현재 초점" 응축, 미완 작업에 v2 마이그레이션 항목 추가
+
+**가치**: 다음 세션에서 "왜 AGENTS가 이 모양이고 wiki schema가 v2인가"를 chat history 없이 알 수 있게 됨. handbook의 6 lessons는 다른 프로젝트로 transfer 가능한 형태로 추출됨.

@@ -2,8 +2,10 @@
 type: concept
 aka: [Draco, Meshopt, KHR_draco_mesh_compression, EXT_meshopt_compression]
 updated: 2026-04-17
+last_confirmed: 2026-04-17
+confidence: 0.85
+sources_count: 0
 tags: [compression, glb, performance]
-confidence: high
 ---
 
 # Mesh Compression Options

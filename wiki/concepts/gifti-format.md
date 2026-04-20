@@ -2,8 +2,10 @@
 type: concept
 aka: [GIfTI, .gii]
 updated: 2026-04-17
+last_confirmed: 2026-04-17
+confidence: 0.95
+sources_count: 0
 tags: [format, neuroimaging, parser]
-confidence: high
 ---
 
 # GIfTI Format

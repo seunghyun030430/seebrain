@@ -2,7 +2,9 @@
 type: synthesis
 aka: [neurotransmitter atlas, 신경전달물질 지도, receptor density]
 updated: 2026-04-17
-confidence: high
+last_confirmed: 2026-04-17
+confidence: 0.85
+sources_count: 3
 sources:
   - "[[overview]]"
   - "[[desikan-killiany-atlas]]"

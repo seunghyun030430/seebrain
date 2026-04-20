@@ -1,7 +1,9 @@
 ---
 type: synthesis
 updated: 2026-04-17
-confidence: high
+last_confirmed: 2026-04-17
+confidence: 0.85
+sources_count: 2
 sources: [[reference-platforms]] [[overview]]
 filed_from_query: true
 tags: [competitive-landscape, product-positioning, research-atlas]

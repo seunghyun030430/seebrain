@@ -2,8 +2,10 @@
 type: concept
 aka: [coord systems, axis conventions, SCS, MNI RAS]
 updated: 2026-04-17
+last_confirmed: 2026-04-17
+confidence: 0.95
+sources_count: 0
 tags: [coordinates, transforms]
-confidence: high
 ---
 
 # Coordinate Systems — 좌표계 정리

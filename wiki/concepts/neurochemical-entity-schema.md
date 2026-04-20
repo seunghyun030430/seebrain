@@ -2,8 +2,10 @@
 type: concept
 aka: [neurochemical schema, transmitter schema, receptor schema, neuron schema]
 updated: 2026-04-17
+last_confirmed: 2026-04-17
+confidence: 0.85
+sources_count: 3
 tags: [schema, neurotransmitter, receptor, neuron]
-confidence: high
 sources:
   - "[[neurotransmitter-canon-40]]"
   - "[[receptor-family-canon]]"

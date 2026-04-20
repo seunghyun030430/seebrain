@@ -21,7 +21,6 @@ export function OverlayPanel() {
   const cacheOverlay = useBrainStore((s) => s.cacheOverlay);
   const activeOverlay = useBrainStore((s) => s.activeOverlay);
   const setActiveOverlay = useBrainStore((s) => s.setActiveOverlay);
-  const setActiveReceptor = useBrainStore((s) => s.setActiveReceptor);
 
   const [activeModality, setActiveModality] = useState<string | null>(null);
 
@@ -77,7 +76,7 @@ export function OverlayPanel() {
         <span>오버레이</span>
         {activeOverlay && (
           <button
-            onClick={() => { setActiveOverlay(null); setActiveReceptor(null); }}
+            onClick={() => setActiveOverlay(null)}
             style={{
               background: 'none', border: 'none', color: '#ff9090',
               cursor: 'pointer', fontSize: 10, padding: 0,
@@ -146,7 +145,6 @@ function ChannelList({ entry }: { entry: OverlayManifestEntry }) {
   const loadedOverlays = useBrainStore((s) => s.loadedOverlays);
   const activeOverlay = useBrainStore((s) => s.activeOverlay);
   const setActiveOverlay = useBrainStore((s) => s.setActiveOverlay);
-  const setActiveReceptor = useBrainStore((s) => s.setActiveReceptor);
 
   // Need the dataset for channel labels — this triggers a fetch on first
   // expansion of an unloaded overlay.
@@ -175,10 +173,7 @@ function ChannelList({ entry }: { entry: OverlayManifestEntry }) {
             key={c.id}
             onClick={() => {
               if (isActive) setActiveOverlay(null);
-              else {
-                setActiveOverlay({ overlayId: entry.id, channelId: c.id });
-                setActiveReceptor(null);   // suppress legacy parcel branch
-              }
+              else setActiveOverlay({ overlayId: entry.id, channelId: c.id });
             }}
             title={`${c.label} · ${c.units}${c.notes ? ' · ' + c.notes : ''}`}
             style={{

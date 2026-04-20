@@ -97,17 +97,17 @@ function buildPathGeoms(projections: Projection[]): PathGeom[] {
 
 export function ProjectionPaths() {
   const highlightedTransmitter = useBrainStore((s) => s.highlightedTransmitter);
-  const activeReceptor = useBrainStore((s) => s.activeReceptor);
+  const activeOverlay = useBrainStore((s) => s.activeOverlay);
 
-  // Which projections are visible? Tier B wins → hide everything.
-  // Otherwise filter by transmitter; if no transmitter is picked, show none
-  // (the curve overlay would clutter the anatomy view when the user hasn't
-  // asked for it).
+  // Which projections are visible? An active PET overlay wins → hide
+  // everything (curves would clash with the voxel heatmap). Otherwise
+  // filter by transmitter; no transmitter picked = no projections (the
+  // curve overlay would clutter the anatomy view if always on).
   const visible = useMemo(() => {
-    if (activeReceptor) return [];
+    if (activeOverlay) return [];
     if (!highlightedTransmitter) return [];
     return PROJECTIONS.filter((p) => p.transmitter === highlightedTransmitter);
-  }, [highlightedTransmitter, activeReceptor]);
+  }, [highlightedTransmitter, activeOverlay]);
 
   const paths = useMemo(() => buildPathGeoms(visible), [visible]);
 

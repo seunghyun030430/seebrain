@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useBrainStore } from '../../stores/brain-store';
 import { resolveDkPick, isDkSynthesizedId, getDkIdForRegion } from '../../data/dk-to-region';
-import { getReceptorTexture } from '../../utils/pet-voxels';
 import { getChannelTexture, colormapToShaderId } from '../../utils/overlays';
 
 type BrainGLTF = GLTF & {
@@ -57,10 +56,6 @@ export function BrainCortex({
   const dkAtlas = useBrainStore((s) => s.dkAtlas);
   const selectRegion = useBrainStore((s) => s.selectRegion);
   const selectedRegion = useBrainStore((s) => s.selectedRegion);
-  const activeReceptor = useBrainStore((s) => s.activeReceptor);
-  const receptorData = useBrainStore((s) => s.receptorData);
-  const petVoxels = useBrainStore((s) => s.petVoxels);
-  const receptorMode = useBrainStore((s) => s.receptorMode);
   const activeOverlay = useBrainStore((s) => s.activeOverlay);
   const loadedOverlays = useBrainStore((s) => s.loadedOverlays);
   const overlayManifest = useBrainStore((s) => s.overlayManifest);
@@ -382,69 +377,22 @@ export function BrainCortex({
     }
   }, [selectedRegion, dkNameToId, selectedDkRegion, setSelectedDkRegion]);
 
-  // Push PET receptor densities into the shader uniforms whenever the user
-  // picks a different receptor (or data finishes loading). Active path
-  // depends on receptorMode — parcel keeps the original 34-array, voxel
-  // uploads a fresh 3D texture sliced from pet_voxels.bin.
+  // When no overlay is active, make sure the shader doesn't keep a stale
+  // voxel sampler bound. The multi-overlay driver below only runs when an
+  // overlay is set, so this effect handles the "deactivated" case.
   useEffect(() => {
     const u = pialMaterial.userData;
-    if (!activeReceptor) {
-      u.uHeatmapActive.value = 0;
-      u.uVoxelActive.value = 0;
-      return;
-    }
-
-    if (receptorMode === 'voxel') {
-      // Voxel mode wins when active. Disable parcel uniforms, swap 3D tex.
-      u.uHeatmapActive.value = 0;
-      if (!petVoxels) {
-        u.uVoxelActive.value = 0;
-        return;
-      }
-      const ent = getReceptorTexture(petVoxels, activeReceptor);
-      if (!ent) {
-        u.uVoxelActive.value = 0;
-        return;
-      }
-      // Dispose any previously uploaded texture to free GPU memory before
-      // attaching the new one — receptor switches happen frequently.
-      const prev = u.uVoxelTex.value as THREE.Data3DTexture | null;
-      if (prev) prev.dispose();
-      u.uVoxelTex.value = ent.texture;
-      u.uVoxelScale.value = ent.scale;
-      u.uVoxelOffset.value = ent.offset;
-      u.uVoxelMin.value = ent.zscoreMin;
-      u.uVoxelMax.value = ent.zscoreMax;
-      u.uVoxelActive.value = 1;
-      return;
-    }
-
-    // Parcel mode (legacy path).
+    if (activeOverlay) return;
     u.uVoxelActive.value = 0;
-    if (!receptorData) {
-      u.uHeatmapActive.value = 0;
-      return;
-    }
-    const values = receptorData.cortex.values[activeReceptor];
-    const range = receptorData.cortex.ranges[activeReceptor];
-    if (!values || !range) {
-      u.uHeatmapActive.value = 0;
-      return;
-    }
-    (u.uHeatmapLH.value as Float32Array).set(values.lh);
-    (u.uHeatmapRH.value as Float32Array).set(values.rh);
-    u.uHeatmapMin.value = range.min;
-    u.uHeatmapMax.value = range.max;
-    u.uHeatmapActive.value = 1;
-  }, [activeReceptor, receptorData, receptorMode, petVoxels, pialMaterial]);
+    u.uHeatmapActive.value = 0;
+  }, [activeOverlay, pialMaterial]);
 
-  // New multi-overlay driver — wins over the legacy receptor path when
-  // `activeOverlay` is set. Consumes the modality-aware overlay registry
+  // Multi-overlay driver — consumes the modality-aware overlay registry
   // so SV2A (inferno) / Hansen receptors (viridis) / future tau (hot)
   // all share one shader code path with a dynamic colormap dispatch.
   useEffect(() => {
     const u = pialMaterial.userData;
-    if (!activeOverlay) return;          // legacy path will own uniforms
+    if (!activeOverlay) return;          // handled by the dedicated "deactivate" effect above
     const dataset = loadedOverlays.get(activeOverlay.overlayId);
     if (!dataset) return;
     const ent = getChannelTexture(dataset, activeOverlay.channelId);

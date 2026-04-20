@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import type { BrainRegion, Lobe } from '../data/brain-regions';
-import type { PetVoxelDataset } from '../utils/pet-voxels';
 import type { OverlayManifest, OverlayDataset } from '../utils/overlays';
 
 export type ViewScale = 'macro' | 'meso' | 'micro';
@@ -20,37 +19,6 @@ export interface DkRegion {
   color: [number, number, number];   // 0..255
 }
 
-/** Shape of /data/pet_receptors.json — produced by scripts/build-pet-receptors.mjs. */
-export interface ReceptorData {
-  receptors: Array<{
-    id: string;
-    nameEn: string;
-    transmitter: string;
-    type: 'receptor' | 'transporter';
-  }>;
-  cortex: {
-    dkNames: string[];
-    structureIndices: number[];   // our atlas.json indices aligned to dkNames
-    values: Record<string, { lh: number[]; rh: number[] }>;
-    ranges: Record<string, { min: number; max: number }>;
-    units: string;
-    regionCount: number;
-  };
-  subcortex: {
-    structures: string[];
-    regionIds: Array<string | null>;
-    values: Record<string, number[]>;
-    ranges: Record<string, { min: number; max: number }>;
-    units: string;
-  };
-  citations: {
-    primary: { text: string; doi: string; url: string };
-    data: { text: string; url: string };
-    caveats: string[];
-  };
-  builtAt: string;
-}
-
 interface BrainState {
   // Selection
   selectedRegion: BrainRegion | null;
@@ -65,22 +33,6 @@ interface BrainState {
    *  `neurotransmitters[]` contains this id gets a visual boost on its
    *  subcortical mesh / blob.  Null = no overlay. */
   highlightedTransmitter: string | null;
-
-  /** PET receptor density overlay (Tier B — Hansen et al. 2022). Setting an
-   *  id swaps the cortex paint from the DK atlas colour map to a
-   *  continuous heatmap of that receptor's z-scored density. `null` keeps
-   *  the default atlas paint. Loaded lazily on first demand. */
-  activeReceptor: string | null;
-  receptorData: ReceptorData | null;
-
-  /** Voxel-level Hansen 2022 PET data (Phase 1: pipeline; Phase 2/3 wire to
-   *  shaders). When `receptorMode === 'voxel'` the cortex/subcortex shaders
-   *  sample a 3D texture at each vertex's MNI position instead of using the
-   *  parcel-averaged value, giving smooth continuous density.
-   *  @deprecated kept temporarily for legacy parcel/voxel toggle path —
-   *  the new multi-overlay code uses `overlayManifest` + `loadedOverlays`. */
-  petVoxels: PetVoxelDataset | null;
-  receptorMode: 'parcel' | 'voxel';
 
   /** Multi-modality overlay system (Hansen receptor PET, malen-D2,
    *  Tuncel SV2A, future tau / neuroinflammation). Drives the shader's
@@ -129,10 +81,6 @@ interface BrainState {
   setHoveredDkRegion: (idx: number | null) => void;
   setSelectedDkRegion: (idx: number | null) => void;
   setHighlightedTransmitter: (id: string | null) => void;
-  setReceptorData: (data: ReceptorData) => void;
-  setActiveReceptor: (id: string | null) => void;
-  setPetVoxels: (data: PetVoxelDataset) => void;
-  setReceptorMode: (mode: 'parcel' | 'voxel') => void;
   setOverlayManifest: (m: OverlayManifest) => void;
   cacheOverlay: (id: string, data: OverlayDataset) => void;
   setActiveOverlay: (a: { overlayId: string; channelId: string } | null) => void;
@@ -163,10 +111,6 @@ export const useBrainStore = create<BrainState>((set) => ({
   hoveredDkRegion: null,
   selectedDkRegion: null,
   highlightedTransmitter: null,
-  activeReceptor: null,
-  receptorData: null,
-  petVoxels: null,
-  receptorMode: 'parcel',
   overlayManifest: null,
   loadedOverlays: new Map(),
   activeOverlay: null,
@@ -196,12 +140,6 @@ export const useBrainStore = create<BrainState>((set) => ({
     set((s) => (s.selectedDkRegion === idx ? s : { selectedDkRegion: idx })),
   setHighlightedTransmitter: (id) =>
     set((s) => (s.highlightedTransmitter === id ? s : { highlightedTransmitter: id })),
-  setReceptorData: (data) => set({ receptorData: data }),
-  setActiveReceptor: (id) =>
-    set((s) => (s.activeReceptor === id ? s : { activeReceptor: id })),
-  setPetVoxels: (data) => set({ petVoxels: data }),
-  setReceptorMode: (mode) =>
-    set((s) => (s.receptorMode === mode ? s : { receptorMode: mode })),
   setOverlayManifest: (m) => set({ overlayManifest: m }),
   cacheOverlay: (id, data) =>
     set((s) => {

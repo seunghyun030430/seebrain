@@ -4,7 +4,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useBrainStore } from '../../stores/brain-store';
-import { resolveDkPick, isDkSynthesizedId } from '../../data/dk-to-region';
+import { resolveDkPick, isDkSynthesizedId, getDkIdForRegion } from '../../data/dk-to-region';
 
 type BrainGLTF = GLTF & {
   nodes: Record<string, THREE.Mesh>;
@@ -225,6 +225,25 @@ export function BrainCortex({
       setSelectedDkRegion(null);
     }
   }, [selectedRegion, selectedDkRegion, setSelectedDkRegion]);
+
+  // Reverse direction: when the user selects a region from outside the
+  // cortex mesh (search results, scenario activation, a connection click in
+  // InfoPanel), map it back to a DK parcel so the shader highlight still
+  // lights up.  Uses the DK_TO_REAL table in reverse via getDkIdForRegion.
+  const dkNameToId = useMemo(() => {
+    const m = new Map<string, number>();
+    if (dkAtlas) for (const r of dkAtlas) m.set(r.name, r.id);
+    return m;
+  }, [dkAtlas]);
+
+  useEffect(() => {
+    if (!selectedRegion) return;                // clear case handled above
+    if (dkNameToId.size === 0) return;          // atlas not loaded yet
+    const idx = getDkIdForRegion(selectedRegion, dkNameToId);
+    if (idx != null && idx !== selectedDkRegion) {
+      setSelectedDkRegion(idx);
+    }
+  }, [selectedRegion, dkNameToId, selectedDkRegion, setSelectedDkRegion]);
 
   // Push PET receptor densities into the shader uniforms whenever the user
   // picks a different receptor (or data finishes loading).

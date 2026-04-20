@@ -90,6 +90,69 @@
 - 제품 UX 관점 비교군은 **BioDigital Human, 3D Brain, BrainFacts**
 - SeeBrain의 자연스러운 포지션은 **연구-grade atlas 근거 + 대중 친화적 웹 3D UX** 사이
 
+## [2026-04-20] feature | 역방향 cortex 하이라이트 + Tier C 투사 애니메이션
+
+**두 기능 한 세션에 완성.**
+
+### 1. 역방향 cortex 하이라이트
+
+기존: 피질 클릭 → InfoPanel 뜨고 cortex 하이라이트 ✓. 하지만 검색·InfoPanel 내 연결 region 클릭·시나리오 활성화로 region 선택 시 **cortex 표면 하이라이트 안 됨**.
+
+**구현** (`BrainCortex.tsx`):
+- `dkNameToId` Map을 `dkAtlas`에서 파생 (structureIndex 역인덱스)
+- 새 useEffect: `selectedRegion` 변경 감지 → `getDkIdForRegion(r, dkNameToId)` → 매핑되면 `setSelectedDkRegion(idx)`
+- 무한 loop 방지: `idx !== selectedDkRegion` guard
+- 없으면 (synthesized region은 DK 이름으로 역매핑됨, unmapped authored region은 null → highlight 없음)
+
+이제 검색창으로 motor_L 선택 → cortex의 precentral이 셰이더 uniform으로 하이라이트됨.
+
+### 2. Tier C — canonical projection system 애니메이션
+
+"source nucleus → target regions" 해부학적 투사를 Three.js curve tube + instanced particle flow로 시각화. Tier A (transmitter highlight)가 활성화되면 해당 transmitter의 투사만 렌더.
+
+**신규 파일**:
+- `src/data/projections.ts` — 교재 기반 curated 데이터. 10개 canonical pathway × 6 transmitter (dopamine/serotonin/norepinephrine/acetylcholine/histamine/오렉신은 MVP 제외):
+  - **도파민 3**: Mesolimbic, Mesocortical, Nigrostriatal
+  - **세로토닌 2**: Raphe → cortex, Raphe → limbic
+  - **노르에피네프린 2**: LC → cortex, LC → limbic/thalamus
+  - **아세틸콜린 2**: Meynert → cortex, Septal → hippocampus
+  - **히스타민 1**: TMN → cortex/thalamus
+- `src/components/canvas/ProjectionPaths.tsx` — 렌더 컴포넌트:
+  - 각 (source, target) 쌍을 `CatmullRomCurve3` [source, mid1, mid2, target]로 아치형 곡선. mid-point는 +Z 방향 lift로 뇌를 관통하지 않고 위로 솟음
+  - 각 curve에 `TubeGeometry(curve, 40 segs, r, 6)` 얇은 튜브 (opacity 0.22 — "길" 역할)
+  - Particles: 단일 `<instancedMesh>` (SphereGeometry + MeshBasicMaterial), 총 paths×28 + 최대 ~280개/transmitter
+  - `useFrame`에서 per-particle phase 누적 → `curve.getPointAt(t)`로 위치, sin(t·π) 크기/밝기 modulation로 pulse 효과
+  - `toneMapped: false`로 파티클을 emissive처럼 풀 brightness
+  - Tier B mutex — `activeReceptor`가 있으면 아예 hidden (receptor heatmap이 primary)
+
+**BrainScene 통합**: `<ProjectionPaths />`가 `<ConnectionLines />` 직후 렌더.
+
+**NeurotransmitterPanel `ActiveSummary` 확장**: 해당 transmitter에 투사가 있으면 "3D에 표시된 투사 경로 N개" 섹션에 nameKo 목록.
+
+**BrainRegionMesh 조정**: `usesTransmitter` 상태에서 cortex blob opacity 0.55 → **0.3**로 약화. 투사 tube + 파티클이 주인공이 되도록.
+
+**검증**:
+- 도파민: VTA + 흑질에서 NAc·PFC·caudate·putamen으로 3개 발산 — mesolimbic·mesocortical·nigrostriatal 동시 표시 ✓
+- 세로토닌: raphe(중앙 하단) → 다중 피질 target. 7개 arching curve가 동시에 팬 아웃 ✓
+- receptor 활성 시 자동 hide ✓ (heatmap 우선)
+
+**데이터 출처 & 학술 caveat** (UI에는 포함 안 됐지만 `projections.ts` 주석에 명시):
+- Kandel 6e Ch.40-43, Purves 6e Ch.20-21, Bear 4e Ch.15-16 — textbook 기반 curated
+- Strength는 **ordinal 1/2/3**, 정량 아님
+- "교과서 arrow diagram"을 3D로 옮긴 것. 실제 axon fiber가 이 curve대로 지나가지 않음 (그건 DTI tractography의 영역).
+
+**함정 (재발 방지)**:
+1. `THREE.CatmullRomCurve3` 기본 `'curveType'`은 `'centripetal'`이 가장 안정적. `'catmullrom'`은 vertex가 가깝거나 겹칠 때 overshoot 발생
+2. `<instancedMesh>`의 color per-instance 업데이트에는 `setColorAt()` + `.instanceColor.needsUpdate = true` 둘 다 필요. matrix는 `.instanceMatrix.needsUpdate`
+3. `TubeGeometry` radius 너무 굵으면 subcortical mesh와 z-fight. 0.05~0.07이 안전
+4. Raphe처럼 source 하나에서 **fan-out**되면 projection 하나에 여러 targetIds가 들어가야 깔끔 (이전 버전은 target마다 별개 projection으로 쪼개져 UI 노이즈 높았음)
+
+**Tier C 남은 작업 (별도 세션)**:
+- 오렉신(orexin) · CRH · GABA/글루탐산 fast circuit 추가
+- 투사 reverse: target 클릭 시 "이 region에 들어오는 투사들" 하이라이트
+- Projection 개별 toggle UI (현재는 transmitter 선택이 그 transmitter의 모든 경로를 on)
+- `/scenarios`와 결합: "SSRI → 5HTT 차단 → raphe→cortex 활성도 증가" 같은 약물 시뮬레이션
+
 ## [2026-04-17] feature | 모바일 반응형 레이아웃
 
 기존 데스크톱 기반 UI는 모바일 viewport(≤760px)에서 사이드바가 화면 70% 이상을 잡아 사용 불가. 모바일/태블릿에서도 깔끔하게 쓸 수 있게 반응형 리팩토링.

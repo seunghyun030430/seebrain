@@ -9,6 +9,7 @@ import {
   getTransmitterById,
   type Neurotransmitter,
 } from '../../data/neurotransmitters';
+import { PROJECTIONS } from '../../data/projections';
 
 /**
  * Inline panel that slots into ControlPanel under the anatomy tree.
@@ -204,6 +205,7 @@ function TransmitterRow({
 
 function ActiveSummary({ nt, count }: { nt: Neurotransmitter; count: number }) {
   const color = TRANSMITTER_CLASS_COLOR[nt.class];
+  const paths = PROJECTIONS.filter((p) => p.transmitter === nt.id);
   return (
     <div
       style={{
@@ -246,6 +248,30 @@ function ActiveSummary({ nt, count }: { nt: Neurotransmitter; count: number }) {
           <span style={{ opacity: 0.5 }}>출처: </span>
           {nt.sources.slice(0, 2).join(', ')}
           {nt.sources.length > 2 && ` 외 ${nt.sources.length - 2}곳`}
+        </div>
+      )}
+      {paths.length > 0 && (
+        <div
+          style={{
+            marginTop: 6,
+            paddingTop: 6,
+            borderTop: `1px dashed ${color}33`,
+            fontSize: 10,
+            opacity: 0.8,
+          }}
+        >
+          <div style={{ opacity: 0.55, marginBottom: 3 }}>
+            3D에 표시된 투사 경로 {paths.length}개
+          </div>
+          {paths.map((p) => (
+            <div
+              key={p.id}
+              style={{ display: 'flex', gap: 6, lineHeight: 1.5 }}
+            >
+              <span style={{ color }}>●</span>
+              <span style={{ color: '#ddd' }}>{p.nameKo}</span>
+            </div>
+          ))}
         </div>
       )}
     </div>

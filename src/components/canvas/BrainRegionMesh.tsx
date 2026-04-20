@@ -90,8 +90,10 @@ export function BrainRegionMesh({ region }: Props) {
   if (usesTransmitter) {
     // Transmitter overlay takes priority over idle visibility rules so
     // cortical regions (normally hidden) pop when they use the highlighted
-    // transmitter.  Subcortical regions get an even stronger boost.
-    opacity = isDeepStructure ? 0.95 : 0.55;
+    // transmitter.  Subcortical regions get an even stronger boost. Cortical
+    // blobs stay quieter so the projection tubes + particles (Tier C) can
+    // be read without a cloud of marker spheres covering the paths.
+    opacity = isDeepStructure ? 0.92 : 0.3;
   } else if (transparencyMode) {
     if (isSelected) opacity = 0.95;
     else if (isConnected) opacity = 0.55;

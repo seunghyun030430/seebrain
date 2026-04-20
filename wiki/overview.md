@@ -70,6 +70,8 @@ Node   │ scripts/gifti-to-glb.mjs
 - ✅ 신경전달물질 브라우저 Tier A (2026-04-17) — 34개 catalog + class별 collapsible UI + breathing highlight. 피질은 건드리지 않고 피질하·뇌간 강조 [[neurotransmitter-atlas-research|상세]]
 - ✅ PET 수용체 밀도 heatmap Tier B (2026-04-17) — Hansen 2022 CSV 통합, 18 receptor, 피질 Viridis colormap overlay. 데이터 34.6KB, shader uniform 배열 + hemisphere 판정
 - ✅ Subcortex heatmap — Tier B 완성 (2026-04-17) — 15개 피질하 mesh에도 동일 Hansen density 적용. per-receptor 독립 normalize. Tier A/B mutex (receptor active 시 transmitter highlight 중지)
+- ✅ 역방향 cortex 하이라이트 (2026-04-20) — 검색/시나리오/연결 클릭으로 region 선택 시 cortex 셰이더 하이라이트 동기화. `DK_TO_REAL` 역인덱스
+- ✅ Tier C — canonical projection 애니메이션 (2026-04-20) — 10개 pathway, 6 transmitter. TubeGeometry + InstancedMesh 파티클 flow. Tier A와 연동, Tier B mutex
 - ✅ 83 region DB + DK 매핑 정비 (2026-04-17) — `brain-regions.ts` 엔트리 수 헤더 정합(83개), Brainstorm 피질하 8쌍 이미 매핑됨 확인. `DK_TO_REAL` 18 → 34 entries로 확장 (30/34 DK 파셀이 authored region으로 resolve). `Subcortical.tsx`의 pallidum/accumbens stale 주석 정리
 
 우선순위 순 남은 작업:

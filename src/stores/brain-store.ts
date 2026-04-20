@@ -90,6 +90,17 @@ interface BrainState {
   loadedOverlays: Map<string, OverlayDataset>;
   activeOverlay: { overlayId: string; channelId: string } | null;
 
+  /** Density threshold for the active overlay (0..1, normalized across the
+   *  channel's rangeMin..rangeMax). 0 → show everything fully opaque;
+   *  > 0 → voxels below threshold fade toward translucent so high-density
+   *  regions stand out as 3D volumetric "blobs". */
+  overlayThreshold: number;
+
+  /** Exploded-view factor (0..1). 0 keeps anatomy intact; > 0 pushes
+   *  hemispheres apart and subcortical pieces outward from the brain
+   *  centroid so users can inspect structures without occlusion. */
+  explodeFactor: number;
+
   // Layers visibility
   visibleLobes: Set<Lobe>;
   opacity: Record<string, number>; // regionId -> opacity
@@ -125,6 +136,8 @@ interface BrainState {
   setOverlayManifest: (m: OverlayManifest) => void;
   cacheOverlay: (id: string, data: OverlayDataset) => void;
   setActiveOverlay: (a: { overlayId: string; channelId: string } | null) => void;
+  setOverlayThreshold: (v: number) => void;
+  setExplodeFactor: (v: number) => void;
   toggleLobe: (lobe: Lobe) => void;
   setViewScale: (scale: ViewScale) => void;
   enterMesoView: (region: BrainRegion) => void;
@@ -157,6 +170,8 @@ export const useBrainStore = create<BrainState>((set) => ({
   overlayManifest: null,
   loadedOverlays: new Map(),
   activeOverlay: null,
+  overlayThreshold: 0,
+  explodeFactor: 0,
   visibleLobes: new Set<Lobe>(['frontal', 'parietal', 'temporal', 'occipital', 'insular', 'subcortical', 'brainstem', 'cerebellum', 'white_matter']),
   opacity: {},
   viewScale: 'macro',
@@ -200,7 +215,19 @@ export const useBrainStore = create<BrainState>((set) => ({
       if (a && s.activeOverlay &&
           a.overlayId === s.activeOverlay.overlayId &&
           a.channelId === s.activeOverlay.channelId) return s;
-      return { activeOverlay: a };
+      // Reset threshold when overlay changes — each overlay has its own
+      // range, so the normalized value doesn't carry meaning across switches.
+      return { activeOverlay: a, overlayThreshold: 0 };
+    }),
+  setOverlayThreshold: (v) =>
+    set((s) => {
+      const clamped = Math.max(0, Math.min(1, v));
+      return s.overlayThreshold === clamped ? s : { overlayThreshold: clamped };
+    }),
+  setExplodeFactor: (v) =>
+    set((s) => {
+      const clamped = Math.max(0, Math.min(1, v));
+      return s.explodeFactor === clamped ? s : { explodeFactor: clamped };
     }),
 
   toggleLobe: (lobe) => set((state) => {

@@ -197,6 +197,44 @@ function ChannelList({ entry }: { entry: OverlayManifestEntry }) {
   );
 }
 
+function ThresholdSlider({ channel }: { channel: ChannelMeta }) {
+  const threshold = useBrainStore((s) => s.overlayThreshold);
+  const setThreshold = useBrainStore((s) => s.setOverlayThreshold);
+
+  // Translate normalized 0..1 into the channel's natural range for the
+  // tooltip — helps users reason in absolute units (pmol/mL) or z-score.
+  const naturalValue =
+    channel.rangeMin + threshold * (channel.rangeMax - channel.rangeMin);
+  const unitsLabel = channel.units;
+
+  return (
+    <div style={{ marginTop: 8 }}>
+      <div style={{
+        display: 'flex', justifyContent: 'space-between',
+        fontSize: 10, opacity: 0.65, marginBottom: 3,
+      }}>
+        <span>역치 (임계 밀도)</span>
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {threshold === 0 ? '해제' :
+            `≥ ${naturalValue.toFixed(2)} ${unitsLabel}`}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={threshold}
+        onChange={(e) => setThreshold(Number(e.target.value))}
+        style={{ width: '100%' }}
+      />
+      <div style={{ fontSize: 9, opacity: 0.45, marginTop: 2, lineHeight: 1.4 }}>
+        임계 미만 영역은 반투명 — 고밀도 블롭만 3D 부피로 부각됩니다.
+      </div>
+    </div>
+  );
+}
+
 function Legend({ entry, channel }: { entry: OverlayManifestEntry; channel: ChannelMeta }) {
   const gradients: Record<string, string> = {
     viridis: 'linear-gradient(90deg, rgb(68,1,84), rgb(33,144,141), rgb(253,231,37))',
@@ -232,6 +270,7 @@ function Legend({ entry, channel }: { entry: OverlayManifestEntry; channel: Chan
       <div style={{ fontSize: 9, opacity: 0.45, marginTop: 6, lineHeight: 1.4 }}>
         {cerebellumNote}
       </div>
+      <ThresholdSlider channel={channel} />
     </div>
   );
 }

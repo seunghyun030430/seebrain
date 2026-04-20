@@ -51,6 +51,10 @@ interface SubcorticalPiece {
   label: string;          // Brainstorm structure name (e.g. "Thalamus L")
   regionId: string | null;
   color: THREE.Color;
+  /** Bounding-box centre in SeeBrain's scaled MNI (mm/10) frame. Used for
+   *  exploded-view translation — each piece is pushed outward along this
+   *  vector (normalized) × explodeFactor. */
+  center: THREE.Vector3;
 }
 
 /**
@@ -83,6 +87,8 @@ export function Subcortical() {
     activeOverlay,
     loadedOverlays,
     overlayManifest,
+    overlayThreshold,
+    explodeFactor,
   } = useBrainStore();
 
   // regionId → Hansen subcortex row index. Rebuilt when receptorData arrives.
@@ -138,11 +144,17 @@ export function Subcortical() {
       const geometry = obj.geometry.clone();
       geometry.computeVertexNormals();
 
+      // Compute centre in local coordinates for exploded-view translation.
+      geometry.computeBoundingBox();
+      const center = new THREE.Vector3();
+      if (geometry.boundingBox) geometry.boundingBox.getCenter(center);
+
       out.push({
         geometry,
         label,
         regionId,
         color,
+        center,
       });
     });
 
@@ -250,6 +262,17 @@ export function Subcortical() {
         const tex = overlayTexEntry ??
           (receptorMode === 'voxel' ? voxelTexEntry : null);
 
+        // Exploded-view translation — push each piece outward along its
+        // own centre vector (normalized). Scale 4.0 matches the cortex
+        // hemisphere split so the whole brain opens up uniformly.
+        const dir = p.center.clone();
+        if (dir.lengthSq() > 1e-6) dir.normalize();
+        const explodeOffset: [number, number, number] = [
+          dir.x * explodeFactor * 4.0,
+          dir.y * explodeFactor * 4.0,
+          dir.z * explodeFactor * 4.0,
+        ];
+
         return (
           <SubcorticalMesh
             key={i}
@@ -263,6 +286,8 @@ export function Subcortical() {
             heatmapColor={heatColor}
             voxelTex={tex}
             colormapId={overlayInfo?.colormapId ?? 0}
+            threshold={overlayThreshold}
+            explodeOffset={explodeOffset}
             noPetData={noPetData}
             visibleLobes={visibleLobes}
             transparencyMode={transparencyMode}
@@ -317,6 +342,11 @@ interface MeshProps {
   /** Numeric colormap id for the shader (0=viridis 1=inferno …). Driven by
    *  the active overlay's modality. */
   colormapId: number;
+  /** Density threshold 0..1 (normalized across the active overlay's range).
+   *  Above threshold: opaque, below: translucent. 0 = no thresholding. */
+  threshold: number;
+  /** Exploded-view translation in scaled MNI units. [0,0,0] = in-place. */
+  explodeOffset: [number, number, number];
   /** PET overlay is active but this piece has no Hansen coverage (e.g.
    *  cerebellum). Force a neutral gray so the absence is visible. */
   noPetData: boolean;
@@ -336,6 +366,8 @@ function SubcorticalMesh({
   heatmapColor,
   voxelTex,
   colormapId,
+  threshold,
+  explodeOffset,
   noPetData,
   visibleLobes,
   transparencyMode,
@@ -438,6 +470,7 @@ function SubcorticalMesh({
     mat.userData.uVoxelActive = { value: 0 };
     mat.userData.uNoPetData = { value: 0 };
     mat.userData.uColormapId = { value: 0 };
+    mat.userData.uThreshold = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uVoxelTex = mat.userData.uVoxelTex;
@@ -448,6 +481,7 @@ function SubcorticalMesh({
       shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
       shader.uniforms.uNoPetData = mat.userData.uNoPetData;
       shader.uniforms.uColormapId = mat.userData.uColormapId;
+      shader.uniforms.uThreshold = mat.userData.uThreshold;
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -475,6 +509,7 @@ function SubcorticalMesh({
            uniform float uVoxelActive;
            uniform float uNoPetData;
            uniform int uColormapId;
+           uniform float uThreshold;
            varying vec3 vMni;
 
            vec3 viridis(float t) {
@@ -543,6 +578,14 @@ function SubcorticalMesh({
              float t = clamp((zscore - uVoxelMin) / range, 0.0, 1.0);
              vec3 mapped = applyColormap(uColormapId, t);
              diffuseColor.rgb = mix(diffuseColor.rgb, mapped, inside * 0.92);
+             // Density threshold — translucent where t < threshold, so
+             // e.g. putamen stands out as a solid D2 hotspot while the
+             // rest of the subcortical structure fades to mostly-invisible.
+             if (uThreshold > 0.01) {
+               float pass = smoothstep(uThreshold - 0.03,
+                                       uThreshold + 0.03, t);
+               diffuseColor.a *= mix(0.1, 1.0, pass * inside);
+             }
            }`
         )
         .replace(
@@ -582,6 +625,14 @@ function SubcorticalMesh({
     const u = material.userData;
     u.uNoPetData.value = noPetData ? 1 : 0;
     u.uColormapId.value = colormapId;
+    u.uThreshold.value = threshold;
+    // Enable alpha-blending when threshold is active. Subcortical meshes
+    // are normally fully opaque; flipping transparent makes the threshold
+    // alpha writes visible.
+    if (threshold > 0.01 && material.opacity > 0.99) {
+      material.transparent = true;
+      material.needsUpdate = true;
+    }
     if (voxelTex) {
       const min =
         ('rangeMin' in voxelTex ? voxelTex.rangeMin : undefined) ??
@@ -600,7 +651,7 @@ function SubcorticalMesh({
     } else {
       u.uVoxelActive.value = 0;
     }
-  }, [voxelTex, noPetData, colormapId, material]);
+  }, [voxelTex, noPetData, colormapId, threshold, material]);
 
   if (!isVisible) return null;
 
@@ -609,6 +660,7 @@ function SubcorticalMesh({
       ref={meshRef}
       geometry={piece.geometry}
       material={material}
+      position={explodeOffset}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();

@@ -64,6 +64,8 @@ export function BrainCortex({
   const activeOverlay = useBrainStore((s) => s.activeOverlay);
   const loadedOverlays = useBrainStore((s) => s.loadedOverlays);
   const overlayManifest = useBrainStore((s) => s.overlayManifest);
+  const overlayThreshold = useBrainStore((s) => s.overlayThreshold);
+  const explodeFactor = useBrainStore((s) => s.explodeFactor);
 
   // Pial material — tissue tones + DK region color painted per-vertex,
   // modulated by sulcal depth so gyri read brighter than sulci. Region
@@ -107,6 +109,14 @@ export function BrainCortex({
     // colormap dispatch in the fragment shader. Receptor PET → viridis,
     // synaptic density (SV2A) → inferno, etc.
     mat.userData.uColormapId = { value: 0 };
+    // Density threshold — vertices whose sampled density is below this
+    // fraction of the active overlay's range go translucent so high-density
+    // regions read as 3D volumetric blobs against a see-through cortex.
+    mat.userData.uThreshold = { value: 0 };
+    // Per-hemisphere explode offset (world-space X). Right hemisphere
+    // shifts +X, left shifts -X. Scaled by uExplodeScale (SeeBrain units
+    // = MNI mm / 10, so 1.0 here = ~10mm split).
+    mat.userData.uExplode = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uAtlasBlend = mat.userData.uAtlasBlend;
@@ -124,6 +134,8 @@ export function BrainCortex({
       shader.uniforms.uVoxelMax = mat.userData.uVoxelMax;
       shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
       shader.uniforms.uColormapId = mat.userData.uColormapId;
+      shader.uniforms.uThreshold = mat.userData.uThreshold;
+      shader.uniforms.uExplode = mat.userData.uExplode;
 
       // COLOR_0.rgb carries the DK atlas color, COLOR_0.a carries
       // normalized sulcal depth. _REGION is a custom per-vertex float
@@ -136,6 +148,7 @@ export function BrainCortex({
           `#include <common>
            attribute vec4 color;
            attribute float _region;
+           uniform float uExplode;
            varying vec3 vRegionColor;
            varying float vSulc;
            varying float vRegionIdx;
@@ -150,10 +163,21 @@ export function BrainCortex({
            // Hemisphere flag: MNI +X = right, so a positive x-coordinate
            // identifies the right-hemisphere primitive.
            vIsRight = step(0.0001, position.x);
-           // Pass MNI mm position to the fragment shader. SeeBrain stores
-           // positions in mm/10 (MNI direct convention) — multiply back here
-           // so the fragment can index the Hansen voxel volume directly.
+           // Pass MNI mm position to the fragment shader. vMni stays at
+           // the un-exploded anatomical position so the voxel lookup hits
+           // the correct MNI coordinate even when the vertex has been
+           // translated by explode.
            vMni = position * 10.0;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `vec3 transformed = vec3(position);
+           // Exploded-view: push right hemisphere +X, left -X. Scale 4.0
+           // here (SeeBrain units are MNI mm / 10) gives up to ~40 mm
+           // separation at slider max, enough to read interhemispheric
+           // structure without losing spatial context.
+           float hemiSign = (vIsRight > 0.5) ? 1.0 : -1.0;
+           transformed.x += hemiSign * uExplode * 4.0;`
         );
 
       shader.fragmentShader = shader.fragmentShader
@@ -175,6 +199,7 @@ export function BrainCortex({
            uniform float uVoxelMax;
            uniform float uVoxelActive;
            uniform int uColormapId;
+           uniform float uThreshold;
            varying vec3 vRegionColor;
            varying float vSulc;
            varying float vRegionIdx;
@@ -272,6 +297,14 @@ export function BrainCortex({
              vec3 mapped = applyColormap(uColormapId, t) * shade;
              // Outside the volume: gracefully fall back to baseCol (no overlay).
              heatCol = mix(baseCol, mix(baseCol, mapped, 0.88), inside);
+             // Density threshold — fade alpha where t < uThreshold so
+             // high-density regions stand out as opaque volumetric blobs
+             // while the rest of cortex reads as translucent shell.
+             if (uThreshold > 0.01) {
+               float pass = smoothstep(uThreshold - 0.03,
+                                       uThreshold + 0.03, t);
+               diffuseColor.a *= mix(0.08, 1.0, pass * inside);
+             }
            } else if (uHeatmapActive > 0.5 && cIdx >= 0 && cIdx < 34) {
              float density = vIsRight > 0.5
                ? uHeatmapRH[cIdx]
@@ -436,6 +469,23 @@ export function BrainCortex({
       overlayEntry?.colormap ?? dataset.meta.colormap ?? 'viridis',
     );
   }, [activeOverlay, loadedOverlays, overlayManifest, pialMaterial]);
+
+  // Threshold + explode slider sync. Threshold goes to the fragment alpha
+  // branch; explode goes to the vertex position branch. Material needs
+  // `transparent: true` whenever threshold is active so the alpha writes
+  // actually take effect (PBR default is opaque).
+  useEffect(() => {
+    const u = pialMaterial.userData;
+    u.uThreshold.value = overlayThreshold;
+    u.uExplode.value = explodeFactor;
+    // Keep the existing xray/hidden opacity contract intact — only switch
+    // on `transparent` when a threshold is requested AND the material is
+    // currently at full opacity.
+    if (overlayThreshold > 0.01 && pialMaterial.opacity > 0.99) {
+      pialMaterial.transparent = true;
+    }
+    pialMaterial.needsUpdate = true;
+  }, [overlayThreshold, explodeFactor, pialMaterial]);
 
   // Free the uploaded 3D texture when the cortex unmounts so we don't leak
   // GPU memory on hot-reload or scene tear-down.

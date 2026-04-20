@@ -354,6 +354,7 @@ export function ControlPanel() {
             value={showLabels}
             onToggle={toggleLabels}
           />
+          <ExplodeSliderRow />
         </div>
       </div>
 
@@ -501,6 +502,38 @@ function ThreeWayPill({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function ExplodeSliderRow() {
+  const explodeFactor = useBrainStore((s) => s.explodeFactor);
+  const setExplodeFactor = useBrainStore((s) => s.setExplodeFactor);
+  return (
+    <div style={{
+      padding: '4px 6px', display: 'flex', flexDirection: 'column', gap: 3,
+    }}>
+      <div style={{
+        display: 'flex', justifyContent: 'space-between',
+        fontSize: 12, opacity: 0.9,
+      }}>
+        <span>분해도 (펼치기)</span>
+        <span style={{
+          fontSize: 10, opacity: 0.6, fontVariantNumeric: 'tabular-nums',
+        }}>
+          {explodeFactor === 0 ? '원위치'
+            : `+${(explodeFactor * 100).toFixed(0)}%`}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.02}
+        value={explodeFactor}
+        onChange={(e) => setExplodeFactor(Number(e.target.value))}
+        style={{ width: '100%' }}
+      />
     </div>
   );
 }

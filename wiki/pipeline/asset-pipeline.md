@@ -1,7 +1,20 @@
 ---
 type: pipeline
 updated: 2026-04-17
-tags: [build, assets]
+last_confirmed: 2026-04-20
+confidence: 0.92
+sources_count: 3
+sources:
+  - "[[fsaverage6]]"
+  - "[[icbm152-brainstorm]]"
+  - "[[desikan-killiany-atlas]]"
+relations:
+  uses:
+    - "[[gifti-format]]"
+    - "[[freesurfer-annot-format]]"
+  depends_on:
+    - "[[external-data-sources]]"
+tags: [build, assets, pipeline]
 ---
 
 # Asset Pipeline — Raw 데이터 → `brain.glb`

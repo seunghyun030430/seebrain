@@ -1,16 +1,18 @@
 ---
 type: concept
-aka: [PET physics, positron emission tomography, BPND, coincidence detection, TOF, time of flight, attenuation correction]
+aka: [PET physics, positron emission tomography, BPND, coincidence detection, TOF, time of flight, attenuation correction, voxel-level overlay]
 updated: 2026-04-20
 last_confirmed: 2026-04-20
 confidence: 0.9
-sources_count: 8
+sources_count: 9
 sources:
   - "[[neurotransmitter-atlas-research]]"
+  - "[[doc-system-overhaul-2026-04]]"
 relations:
-  uses: []
+  uses:
+    - "[[doc-system-overhaul-2026-04]]"
   depends_on: []
-tags: [imaging, physics, methodology, neurochemistry]
+tags: [imaging, physics, methodology, neurochemistry, voxel-overlay]
 ---
 
 # PET 측정 물리 — coincidence·attenuation·TOF·BPND
@@ -194,10 +196,35 @@ $$BP_{ND} = \frac{V_T - V_{ND}}{V_{ND}} = \frac{V_S}{V_{ND}} \propto B_{avail} \
 
 ## 우리 프로젝트(SeeBrain)에서의 쓰임
 
-- [neurotransmitter-atlas-research](../syntheses/neurotransmitter-atlas-research.md) — Hansen 2022 PET overlay 도입 배경
-- [build-pet-receptors.mjs](../../scripts/build-pet-receptors.mjs) — Hansen CSV → web JSON 빌드. 18 receptor × 34 cortex parcel + 14 subcortex paired + 1 brainstem
-- [ReceptorPanel.tsx](../../src/components/ui/ReceptorPanel.tsx) — UI에서 receptor 선택, viridis 색맵 cortex/subcortex 동기 적용
-- **현재 한계**: cerebellum 데이터 없음 (Hansen이 reference로 사용해 제외). 보강 옵션은 [doc-system-overhaul-2026-04 — open questions](../syntheses/doc-system-overhaul-2026-04.md) 참조
+### Tier B parcel mode (초기 구현, 2026-04-17)
+
+- [build-pet-receptors.mjs](../../scripts/build-pet-receptors.mjs) — Hansen CSV → web JSON. 18 receptor × 34 cortex DK parcel + 14 subcortex paired + 1 brainstem
+- 정밀도: cortex 영역당 ~32 cm² 평균 단일 색, subcortex 구조 전체 단일 색
+- 장점: 작음 (35KB), 인터랙션 단순 (parcel별 평균 = 한 숫자)
+- 한계: parcel boundary가 인위적 sharp edge 보임, subcortex 안의 분포 차이 안 보임
+
+### Voxel mode (2026-04-20, 더 세밀한 3D 시각화)
+
+`scripts/build-pet-voxels.py` + Three.js `Data3DTexture` 셰이더 구현:
+
+1. **데이터 파이프** — Hansen NIfTI 직접 가져옴 → 18 receptor 각자 weighted z-score 평균 (Hansen `make_receptor_matrix.py` 로직 미러) → 2mm MNI152 grid (91×109×91) 재샘플 → uint8 양자화 → `public/data/pet_voxels.bin` 단일 binary (15.5 MB raw / ~5 MB gzip)
+2. **로더** ([src/utils/pet-voxels.ts](../../src/utils/pet-voxels.ts)) — lazy fetch + per-receptor int8 채널 슬라이스 → `Data3DTexture` 업로드 (RedFormat, UnsignedByteType, LinearFilter). int8 → uint8 +128 shift는 dequantization offset에 fold해 셰이더는 multiply-add 한 번
+3. **셰이더** ([BrainCortex.tsx](../../src/components/canvas/BrainCortex.tsx) + [Subcortical.tsx](../../src/components/canvas/Subcortical.tsx)) — vertex가 `vMni = position * 10.0` (mm/10 → mm) 전달, fragment에서 `mniToVoxelUVW`(FSL 2mm affine inverse)로 voxel UVW 계산, `sampler3D` 샘플 → uint8 × 255 × scale + offset = z-score → viridis. parcel mode 전환 가능 (mutually exclusive)
+4. **Cerebellum gray-out** — `noPetData` flag (해당 piece의 regionId가 Hansen subcortex 매핑에 없을 때) → 셰이더에서 diffuse + emissive 모두 회색으로 강제. PET은 cerebellum을 reference 영역으로 쓰기 때문에 BPND ≈ 0 이라는 사실이 오해되지 않게
+
+**정밀도 비교**:
+
+| 모드 | Cortex 데이터 점 | Subcortex 표시 | 시각 효과 |
+|---|---|---|---|
+| Tier B parcel | DK 34/hemi (총 68) | 구조 1개당 단일 색 | sharp 영역 경계 |
+| **Tier B voxel** | **2mm voxel** (~수십만/cortex) | **구조 안 vertex별 viridis** | **continuous gradient** |
+
+raw 향상: 2mm vs 5cm = ~25× 위치 정밀도. 단 effective resolution은 PET smoothing 한계 ~6mm.
+
+### 잔존 한계
+- Cerebellum 보강: AHBA gene expression proxy로 가능하나 SUIT 28 lobule mesh 추가가 별도 sprint 필요. 현재는 회색 처리로 명시
+- 절대 수량화는 여전히 BPND z-score (in vitro autoradiography 비교 필요)
+- voxel 5 MB 추가 download (lazy, 첫 voxel mode 활성 시에만)
 
 ## 참고 링크
 

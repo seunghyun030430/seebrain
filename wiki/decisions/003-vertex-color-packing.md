@@ -4,6 +4,16 @@ id: D003
 status: accepted
 date: 2026-04-17
 updated: 2026-04-17
+last_confirmed: 2026-04-20
+confidence: 0.95
+sources_count: 2
+sources:
+  - "[[brain-shading-techniques]]"
+  - "[[asset-pipeline]]"
+relations:
+  uses:
+    - "[[brain-shading-techniques]]"
+tags: [shader, vertex-attributes, decision]
 ---
 
 # D003 · Vertex Color Packing — DK Color + Sulc Depth in `COLOR_0`

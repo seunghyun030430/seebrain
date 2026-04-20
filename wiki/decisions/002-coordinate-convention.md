@@ -4,6 +4,16 @@ id: D002
 status: accepted
 date: 2026-04-17
 updated: 2026-04-17
+last_confirmed: 2026-04-20
+confidence: 0.97
+sources_count: 2
+sources:
+  - "[[coordinate-systems]]"
+  - "[[overview]]"
+relations:
+  uses:
+    - "[[coordinate-systems]]"
+tags: [coordinates, mni, decision]
 ---
 
 # D002 · Coordinate Convention — MNI Direct + Z-Up

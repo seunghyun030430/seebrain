@@ -4,6 +4,15 @@ id: D004
 status: partial
 date: 2026-04-17
 updated: 2026-04-17
+last_confirmed: 2026-04-20
+confidence: 0.85
+sources_count: 1
+sources:
+  - "[[mesh-compression-options]]"
+relations:
+  uses:
+    - "[[mesh-compression-options]]"
+tags: [compression, performance, decision]
 ---
 
 # D004 · Compression Plan — Meshopt 채택

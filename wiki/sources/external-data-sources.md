@@ -1,6 +1,11 @@
 ---
 type: source
 updated: 2026-04-17
+last_confirmed: 2026-04-20
+confidence: 0.95
+sources_count: 0
+relations:
+  uses: []
 tags: [urls, licensing]
 ---
 

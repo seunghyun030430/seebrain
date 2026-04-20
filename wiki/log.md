@@ -716,3 +716,75 @@ faces = faces[:, [0, 2, 1]]   # CW → CCW
 - [[neurotransmitter-atlas-research]] 가 sources에 등록되어 양방향 참조
 
 **가치**: SeeBrain의 cerebellum 빈칸 caveat을 "PET이 reference region을 쓰는 본질적 이유"까지 거슬러 설명할 수 있게 됨. 추후 ReceptorPanel UI 캡션·tooltip 작성 시 신뢰 출처로 활용 가능.
+
+## [2026-04-20] feat | voxel-level PET overlay (Hansen 2022 NIfTI 직접 사용)
+
+**발단**: 사용자 질문 "현재 PET 데이터의 정확한 위치는?" → SeeBrain의 표시 정밀도가 cortex DK parcel 1개·subcortex 구조 1개 단위(~5cm linear, ~30 cm² 면적)임을 발견. Hansen scale033 평균화로 voxel 정보 손실. → "더 세밀한 3차원 시각화로 변환" 결정. cerebellum은 Hansen에서 PET reference 영역으로 제외돼 회색 처리하기로.
+
+**3 phase 구현** (commits `5c0701b`, `ff3f0a9`, `58a23e3`):
+
+**Phase 1 — 데이터 파이프라인** (`scripts/build-pet-voxels.py`):
+- Hansen NIfTI 18 receptor (39 파일 중 필요분) 다운로드 → tracer별 z-score → Hansen `make_receptor_matrix.py` 로직으로 weighted average → 2mm MNI152 grid (91×109×91) 재샘플 → uint8 양자화 (per-receptor scale/offset, 0.5~99.5 percentile clipping) → 단일 binary blob
+- 산출: `public/data/pet_voxels.bin` (15.5 MB raw / ~5 MB gzip) + `pet_voxels_meta.json`
+- 채널 18개: 5HT1a 5HT1b 5HT2a 5HT4 5HT6 5HTT A4B2 CB1 D1 D2 DAT GABAa H3 M1 mGluR5 MOR NET VAChT
+- `VAChT_feobv_hc3_spreng`은 Hansen repo에 NIfTI 미발표 (CSV만) — 제외하고 나머지 3 tracer 평균
+
+**Phase 2 — Cortex 3D texture shader** (`BrainCortex.tsx` + `pet-voxels.ts`):
+- `loadPetVoxels()` lazy singleton 로더, voxel mode 첫 활성 시 fetch
+- `getReceptorTexture()`: int8 → uint8(+128 shift) → Three.js `Data3DTexture` (RedFormat, UnsignedByteType, LinearFilter). shift는 dequantization offset에 fold
+- BrainCortex shader: vertex `vMni = position * 10.0` (mm/10 → mm), fragment에 `sampler3D` + `mniToVoxelUVW`(FSL 2mm affine inverse) → viridis. parcel/voxel 분기 (mutually exclusive)
+- Store: `petVoxels` slot + `receptorMode: 'parcel' | 'voxel'`
+- ReceptorPanel: 모드 토글 UI + cerebellum caveat 캡션
+
+**Phase 3 — Subcortex shader + cerebellum gray-out** (`Subcortical.tsx`):
+- `<meshPhysicalMaterial>` JSX → 명시적 imperative material (sampler3D 부착 위해). 17 piece, GPU program 1번만 컴파일 (Three 캐시)
+- 동일 mniToVoxelUVW + viridis 패턴
+- `noPetData` flag: `activeReceptor !== null && !subcortexRowByRegionId.has(p.regionId)` → cerebellum L/R는 PET 활성 시 회색 처리 (parcel·voxel 둘 다)
+- emissive override: `totalEmissiveRadiance = 0.04` when voxel/noPetData active — anatomical color emissive가 viridis 가리는 문제 해결
+- `heatmapColorByIndex`가 voxel mode에서 null 반환 (viridis on viridis mix 방지)
+
+**라이선스**: Hansen 데이터 CC BY-NC-SA 4.0 (parcellated CSV와 동일, 새 이슈 없음).
+
+**시각 검증** (Claude Preview MCP, dev server):
+- voxel + D2 → cortex에 부드러운 purple→pink→yellow gradient (DK 경계 사라짐). striatum spillover yellow
+- voxel + D2 → subcortex 안에서 continuous variation (striatum bright, thalamus baseline)
+- cerebellum → parcel·voxel 둘 다 명확한 회색
+- parcel ↔ voxel toggle 깨끗 (GPU program 재컴파일 없음, 단순 uniform swap)
+
+**효과**: SeeBrain의 PET 위치 정밀도가 cortex parcel(~5cm)에서 voxel(2mm) 으로 ~25× 향상. cortex parcel boundary 사라지고 subcortex 안에서도 receptor 분포 차이 시각화.
+
+**보완 필요**:
+- Cortex bundle gzip 5MB 추가 — 빌드 사이즈 영향 (chunk warning 1.4MB → 1.45MB JS, brain.glb는 변동 없음)
+- AHBA gene proxy로 cerebellum 보강은 [doc-system-overhaul-2026-04 — open question 1]에 등록된 후속
+
+## [2026-04-20] push | dev → origin
+
+3 PET voxel commit (5c0701b, ff3f0a9, 58a23e3) origin/dev에 push. dev 브랜치 sync 완료.
+
+## [2026-04-20] migration | 8 pages → v2 schema (decisions·pipeline·sources)
+
+Wiki v2 schema 점진 마이그레이션 wave 2. 처음 12개(legacy confidence) 자동 변환에 이어 metadata-rich 작은 dirs를 수동 (관계·confidence는 페이지별 판단 필요).
+
+**대상 (8 파일)**:
+- `decisions/001~004` — D001(0.95, 2 src), D002(0.97, 2 src), D003(0.95, 2 src), D004(0.85, 1 src). ADR이라 confidence 높게, last_confirmed 2026-04-20 (문서 정확함을 확인했으므로)
+- `pipeline/asset-pipeline.md` — 0.92, 3 src (fsaverage6/icbm152/dk-atlas)
+- `pipeline/render-architecture.md` — 0.85, 2 src
+- `sources/external-data-sources.md` — 0.95, sources 0 (이게 source의 소스라 self-referential 안 함)
+- `sources/reference-platforms.md` — 0.75 (curated list, 시간 따라 stale 가능)
+
+**typed relations 추가**:
+- D001 uses fsaverage6/icbm152
+- D002 uses coordinate-systems
+- D003 uses brain-shading-techniques
+- D004 uses mesh-compression-options
+- pipeline/asset-pipeline uses gifti-format/freesurfer-annot-format, depends_on external-data-sources
+- pipeline/render-architecture uses asset-pipeline/coordinate-systems
+
+**보류**:
+- `inbox/README.md` — folder-readme 타입은 lifecycle 필드 무의미 (실제 콘텐츠 페이지 아님)
+- `entities/*` 95 files — 대부분 receptor/transmitter canon hub로 색인됨. organic /wiki-ingest reinforce 시점에 v2 필드 추가가 적절. 일괄 마이그레이션은 confidence/sources_count가 의미 없는 default로 가득 차게 만듦
+
+**총계 (누적)**:
+- v2 frontmatter 적용: 25 / 124 페이지 (20%)
+- legacy confidence 잔존: 0 (이전 wave에서 모두 정리됨)
+- 다음 wiki-lint 실행 시 entity migration 후보가 surface될 것

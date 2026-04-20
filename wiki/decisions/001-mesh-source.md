@@ -4,6 +4,17 @@ id: D001
 status: accepted
 date: 2026-04-17
 updated: 2026-04-17
+last_confirmed: 2026-04-20
+confidence: 0.95
+sources_count: 2
+sources:
+  - "[[fsaverage6]]"
+  - "[[icbm152-brainstorm]]"
+relations:
+  uses:
+    - "[[fsaverage6]]"
+    - "[[icbm152-brainstorm]]"
+tags: [mesh, atlas, decision]
 ---
 
 # D001 · Mesh Source — Procedural 껍질 → 실제 해부학 데이터

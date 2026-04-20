@@ -1,7 +1,17 @@
 ---
 type: pipeline
 updated: 2026-04-17
-tags: [react, r3f, three]
+last_confirmed: 2026-04-20
+confidence: 0.85
+sources_count: 2
+sources:
+  - "[[asset-pipeline]]"
+  - "[[brain-shading-techniques]]"
+relations:
+  uses:
+    - "[[asset-pipeline]]"
+    - "[[coordinate-systems]]"
+tags: [react, r3f, three, render]
 ---
 
 # Render Architecture

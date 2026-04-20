@@ -25,6 +25,7 @@ locus coeruleus를 중심으로 전뇌 전반에 확산 투사하는 monoamine. 
 - **주 source**: locus coeruleus
 - **대표 수용체**: alpha1, alpha2, beta1-3 adrenergic receptor
 - **주 역할**: arousal, salience, attention reweighting, autonomic stress coupling
+- **임상 연결**: ADHD(atomoxetine·guanfacine 주 타깃), anxiety, PTSD — 상세 [[adhd-pharmacology]]
 - **특이점**: 적은 수의 핵이 넓은 전뇌에 broadcast-like projection을 보낸다
 
 ## 주요 회로와 수용체

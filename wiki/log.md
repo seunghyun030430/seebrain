@@ -2,6 +2,16 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-04-20] synthesis | ADHD pharmacology 페이지 작성
+
+**발단**: 사용자 질문 — "도파민 수용체 5개 중 왜 D2만 (PET overlay에) 있나?" 답변 과정에서 ADHD 약리가 D1·D2·NET·α2A 중심으로 설계됐고 D3·D4·D5가 임상 타깃이 아닌 것과 PET 리간드 부재가 같은 뿌리라는 연결을 발견 → 재사용 가치 있는 synthesis로 승격.
+
+**작성**: [[adhd-pharmacology]] — 주요 약물 8종(MPH, AMP/Vyvanse, atomoxetine, guanfacine, clonidine, viloxazine, bupropion, modafinil)의 transporter/수용체 타깃 표, PFC vs striatum 비대칭(왜 NET 차단이 PFC DA도 올리는가), Arnsten inverted-U, D3·D4·D5가 약 타깃이 아닌 이유.
+
+**링크 보강**: [[index]] syntheses 섹션, [[dopamine]]·[[norepinephrine]]의 "임상 연결" 줄에서 역참조.
+
+**의도**: SeeBrain의 PET overlay UX에서 "왜 D2만 있는가"를 사용자에게 설명할 근거 문서 확보. 향후 "ADHD 약은 어디에 작용하는가" narrative 시나리오(VTA/LC/striatum/PFC 3축 하이라이트) 제작 시 기반. entities/pathology/ 폴더의 첫 synthesis 지시자로도 기능.
+
 ## [2026-04-20] refactor | entities/ 하위를 anatomy·neuroscience·pathology로 3분류
 
 **발단**: 사용자 요청 — "해부학/병리학/신경과학 으로 폴더 나눠서 md 정리해". entity 수가 100개를 넘으면서 `entities/` 한 폴더에 receptor·transmitter·neuron·atlas·template·PET 데이터셋이 뒤섞여 탐색성이 떨어짐.

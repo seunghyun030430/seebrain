@@ -33,7 +33,7 @@ tags: [neurotransmitter, monoamine, modulatory]
 - **주 source**: VTA, substantia nigra pars compacta, hypothalamic arcuate nucleus
 - **주 경로**: mesolimbic, mesocortical, nigrostriatal, tuberoinfundibular
 - **대표 수용체**: D1-like (D1, D5), D2-like (D2, D3, D4)
-- **임상 연결**: Parkinson disease, addiction, psychosis, reward learning
+- **임상 연결**: Parkinson disease, addiction, psychosis, reward learning, ADHD ([[adhd-pharmacology]])
 
 ## 주요 회로와 수용체
 

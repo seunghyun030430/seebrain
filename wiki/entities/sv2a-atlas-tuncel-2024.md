@@ -6,93 +6,94 @@ last_confirmed: 2026-04-20
 confidence: 0.9
 sources_count: 3
 sources:
-  - "[[pet-landscape-2024-2026]]"
   - "[[pet-measurement-physics]]"
 relations:
-  uses:
-    - "[[pet-measurement-physics]]"
+  uses: []
   depends_on: []
 tags: [dataset, pet, synaptic-density, sv2a, atlas, tuncel, nru]
 ---
 
 # SV2A Synaptic Density Atlas (Tuncel 2024) — 시냅스 밀도 아틀라스
 
-Copenhagen [Neurobiology Research Unit (NRU)](https://xtra.nru.dk/)가 2024년 공개한 **시냅스 밀도 in vivo 아틀라스**. [¹¹C]UCB-J PET으로 측정한 **SV2A (Synaptic Vesicle Glycoprotein 2A)** 밀도를 33명 건강인에서 평균해 만들었다. **cerebellum 포함** + **절대 정량화(pmol/mL)** 두 조건을 동시에 만족하는 첫 대규모 healthy atlas — [[hansen-2022-pet-atlas|Hansen 2022]]의 cerebellum 빈칸 한계를 정면 돌파.
+덴마크 코펜하겐 [Neurobiology Research Unit (NRU)](https://nru.dk/)의 Hasan Tuncel, Melanie Ganz, Gitte Moos Knudsen 그룹이 2024년 *Journal of Neuroscience*에 공개한 **건강한 성인 뇌의 시냅스 밀도 in vivo 지도**. **SV2A (Synaptic Vesicle Glycoprotein 2A)**는 뇌 거의 모든 시냅스 소포체 막에 존재하는 막단백질로, 시냅스 수의 안정적인 proxy로 여겨진다. [¹¹C]UCB-J PET tracer로 33명의 뇌에서 측정해 평균한 이 atlas는, 수용체(receptor) 밀도가 아니라 **시냅스 자체의 밀도**를 건강인에서 **절대 단위(pmol/mL)**로 보고한 최초의 대규모 지도라는 점에서 의의가 있다.
 
-## 핵심 사실
+## 개요와 의의
 
-- **논문**: [Tuncel H et al. (2024) *J Neurosci* 44(33):e1750232024](https://www.jneurosci.org/content/44/33/e1750232024)
-- **다운로드**: [xtra.nru.dk/SV2A-atlas](https://xtra.nru.dk/SV2A-atlas/) (ZIP)
-- **Cohort**: **N=33 healthy** (17F/16M, median age 24)
-- **Scanner**: **HRRT (High Resolution Research Tomograph)** — **1.22 mm³ voxel**. Hansen 출처 대부분 4-5 mm이므로 해상도 3× 향상
-- **Tracer**: [¹¹C]UCB-J. **SV2A** 시냅스 소포체 단백질 결합. 시냅스 밀도 1차 마커 (receptor 아님)
-- **커버 영역**: **DK 34 cortex** + **8 subcortical 영역 (cerebellum 포함!)** — 해마·편도·시상·선조체·담창구·brainstem·cerebellar cortex
-- **절대 정량화**: **pmol/mL**. Bmax = 497 fmol/mg. **regression 식 VT = 3.56 + 0.03 × Bmax** — 7명 사후 뇌 in vitro autoradiography로 calibration
-- **Cerebellum 값**: 341 ± 55 pmol/mL (측정값 존재 — reference region 문제 회피)
-- **라이선스**: **CC BY-NC-SA 4.0** (Hansen과 동일, 추가 이슈 없음)
-- **포맷**: **NIfTI MNI152** + **GIfTI fsaverage** 둘 다, ZIP 패키지
-- **Modality**: **시냅스 밀도** — receptor density와 섞으면 거짓 비교됨. 별도 overlay 라벨 필수
+종래의 PET receptor atlas(예: Hansen 2022)는 (1) 상대 z-score만 제공하고 (2) cerebellum을 reference region으로 비워두며 (3) 여러 스캐너/코호트의 혼합체였다. Tuncel 등은 이 세 한계를 동시에 돌파했다:
 
-## 왜 중요한가 — Hansen 한계 정면 돌파
+1. **절대 정량화** — 7명의 사후 뇌를 [³H]UCB-J in vitro autoradiography로 Bmax(fmol/mg)를 측정하고, 같은 ligand로 얻은 in vivo V_T와 regression fit을 만들어 voxel 단위로 pmol/mL 환산
+2. **Cerebellum 측정값 제공** — UCB-J는 소뇌에서 결합이 뚜렷하여 reference region 가정을 쓰지 않고 동맥 채혈 input function으로 절대 V_T 도출. cerebellar cortex 시냅스 밀도 341 ± 55 pmol/mL 보고
+3. **단일 스캐너·단일 프로토콜** — 33명 전원을 HRRT로 동일 프로토콜 스캔하여 코호트간 이질성 제거
 
-| 문제 | Hansen 2022 | Tuncel SV2A 2024 |
-|---|---|---|
-| Cerebellum | reference region → 0 | **341 ± 55 pmol/mL 측정값** |
-| 정량 단위 | z-score 상대값 | **pmol/mL 절대값** |
-| 원본 해상도 | ~4-5 mm scanner | **1.22 mm³ HRRT voxel** |
-| Calibration | autoradiography 비교 없음 | **7명 사후 뇌 regression** |
-| Subject N | 중앙값 ~30/receptor | N=33 (single modality 집중) |
+## 코호트와 스캐너
 
-## 절대 정량화 절차 — autoradiography-anchored
+- **Subjects**: 33명 건강인 (여 17 / 남 16), 중앙연령 24세
+- **Scanner**: HRRT (High Resolution Research Tomograph) — 뇌 전용 고해상도 기기, **1.22 mm³ voxel size**. 일반 임상 스캐너(4-5 mm)보다 3× 가까운 분해능
+- **Tracer**: [¹¹C]UCB-J. SV2A에 결합하는 levetiracetam 계열 분자. 2014년 Yale에서 첫 in vivo 인간 사용 확립 ([Finnema et al. 2016](https://www.science.org/doi/10.1126/scitranslmed.aaf6667))
+- **스캔 프로토콜**: 90분 동적 PET + 동맥 채혈로 혈장 metabolite 보정 input function
 
-1. 33명 HRRT PET → 혈장 input function 보정 → VT (distribution volume) voxel map
-2. 7명 사후 뇌 샘플 → [³H]UCB-J in vitro autoradiography → Bmax (fmol/mg) 측정
-3. Regression: **VT = 3.56 + 0.03 × Bmax** (R² 보고됨)
-4. 역산: voxel VT → Bmax 절대값 → pmol/mL 밀도
+## Absolute quantification 방법
 
-이는 "BPND는 비율 지표, 절대 receptor 수 아님"이라는 [[pet-measurement-physics#주요-한계-caveats|PET physics 원칙적 한계]]를 **외부 gold standard로 보정**해 돌파한 사례.
+1. 33명 HRRT 동적 PET → 1TCM 또는 2TCM 모델로 voxel 단위 V_T (distribution volume) 추정
+2. 7명 사후 뇌 sample → [³H]UCB-J in vitro autoradiography로 Bmax 절대 측정 (fmol/mg protein)
+3. 두 집합 사이에 회귀식 수립: **V_T = 3.56 + 0.03 × Bmax**
+4. 역산: 각 voxel의 V_T → Bmax 절대값 (fmol/mg) → 시냅스 밀도 pmol/mL로 환산
+5. 보고된 평균 Bmax ≈ 497 fmol/mg, 영역별 pmol/mL 값
 
-## 제공 파일 (ZIP 내부 구조)
+이 방식은 **in vivo PET과 in vitro gold standard를 같은 ligand로 교차 보정**한 드문 사례로, PET BPND가 본질적으로 비율(ratio)에 머무는 한계를 외부 anchor로 넘어섰다.
 
-- `MNI152_NLIN_2009c/` — NIfTI 2mm grid, voxel 단위 Bmax map + standard deviation
-- `fsaverage/` — GIfTI left/right hemisphere surface overlay
-- `DK_parcellated.csv` / `subcortex.csv` — 34 cortex DK + 8 subcortex 평균값
-- `README.md` + 라이선스
+## 커버 영역
 
-## SeeBrain 통합 경로 (아직 미구현 — [[pet-landscape-2024-2026]] Open Q1)
+- **피질** — Desikan-Killiany 34 영역 (좌·우)
+- **피질하** — 8개 구조: 시상, 선조체(caudate, putamen), 담창구, 해마, 편도체, brainstem, **cerebellar cortex**
 
-### 필요 변경
+cerebellum 포함은 이 atlas의 가장 눈에 띄는 특징이다. 대부분의 종래 PET receptor atlas는 cerebellum이 reference region으로 쓰여 값이 비어 있었다.
 
-| 파일 | 변경 | 비용 |
-|---|---|---|
-| `scripts/build-pet-voxels.py` | SV2A NIfTI 다운로드 + 2mm resample + int8 양자화. Hansen 파이프 재사용 | ~1시간 |
-| `public/data/sv2a_voxels.bin` | 신규 별도 binary (receptor와 stack 안 함) | ~5 MB |
-| `src/stores/brain-store.ts` | `overlayModality: 'receptor' \| 'synaptic'` 슬롯 | 작음 |
-| `src/components/ui/ReceptorPanel.tsx` | "수용체 PET" / "시냅스 PET" 탭 분리. 또는 `OverlayPanel`로 일반화 | 중간 |
-| `src/components/canvas/*` | cerebellum gray-out 조건부 (SV2A 모드에선 해제) | 작음 |
+## 제공 파일
 
-### 주의 — Modality 분리 필수
+ZIP 패키지([xtra.nru.dk/SV2A-atlas](https://xtra.nru.dk/SV2A-atlas/)) 내부:
 
-같은 viridis 색맵을 SV2A와 receptor에 공통 사용하면 "5HT2a 높은 영역"과 "시냅스 밀도 높은 영역"이 동일 색으로 보여 오해. UI 분리 인프라 먼저.
+- `MNI152_NLIN_2009c/` — voxel 단위 Bmax map (NIfTI 2mm grid) + standard deviation map
+- `fsaverage/` — 좌·우 반구 surface overlay (GIfTI)
+- `DK_parcellated.csv` — 34 cortex 영역 평균값
+- `subcortex.csv` — 8 subcortex 구조 평균값
+- `README.md`, 라이선스, 메타데이터
+
+## 라이선스
+
+- **CC BY-NC-SA 4.0** — 출처 표시 + 비상업 + 동일조건변경허락
+- 인용 의무: Tuncel 2024 J Neurosci 논문
 
 ## 한계
 
-- **Median age 24** — 젊은 코호트 편향. 노화·질환 비교에 baseline으로만 써야
-- **CC BY-NC-SA** — 상업 배포 시 별도 협상 필요 (현재 SeeBrain 비영리로 이슈 없음)
-- **Single modality** — SV2A 시냅스 마커이지 뉴런 타입·transmitter 정보는 없음
-- **Gray matter 편향** — UCB-J는 WM 신호 낮음. 백질 정량엔 부적합
+1. **Young-adult 편향** — 중앙연령 24세. 노화·질환 baseline으로 쓰려면 독립 코호트 필요
+2. **단일 modality** — SV2A는 시냅스 수 proxy이지만 흥분성/억제성, 시냅스 강도, transmitter 종류를 구분하지 않음
+3. **백질 신호 낮음** — UCB-J는 회백질 편향. 백질 정량엔 부적합
+4. **사후-생체 회귀의 가정** — 사후 조직 변화(수분·autolysis)에 따른 Bmax 추정 오차가 in vivo V_T로 전파될 수 있음
+5. **N=7 autoradiography 표본** — calibration anchor가 소표본이라 regression 기울기의 신뢰구간이 수 % 수준으로 잡힘
 
-## 우리 프로젝트에서의 쓰임
+## SV2A 분자 자체
 
-현재 미구현. [[pet-landscape-2024-2026]] Open Q1에 "즉시 통합 vs 보류" 결정 대기 중. 1일 작업으로 cerebellum 데이터 공백을 메울 수 있음. 단 modality 분리 UI 인프라가 전제 조건.
+SV2A는 약 12 transmembrane 도메인을 가진 시냅스 소포체 막단백질로, 모든 소포체에 거의 균일하게 분포한다. 항간질약 levetiracetam(Keppra)의 표적 단백질로 먼저 주목받았고, 시냅스 표지자로서는 [¹¹C]UCB-J PET이 개발된 2014년 이후 Alzheimer·depression·epilepsy·schizophrenia에서 시냅스 손실을 정량하는 1차 마커가 되었다. 2020년대 들어 수십 개 임상 연구에서 누적 subject 1700+를 통해 다양한 신경정신 질환의 시냅스 병리가 UCB-J PET으로 보고되고 있다.
 
-관련 결정 예상 ADR: "voxel overlay를 modality별로 분리 vs 단일 shader uniform에 tag 붙이기" — 미작성.
+## 관련 atlas와 비교
+
+| 항목 | Hansen 2022 | Tuncel 2024 SV2A |
+|---|---|---|
+| 측정 대상 | 19 receptor/transporter | 시냅스 밀도 (SV2A) |
+| 단위 | z-score 상대값 | pmol/mL 절대값 |
+| Calibration | 없음 | 사후 autoradiography |
+| 원본 해상도 | ~4-5 mm scanner | 1.22 mm³ HRRT |
+| Cerebellum | 비어 있음 | 341 ± 55 pmol/mL |
+| 코호트 | 40+ 연구 혼합 | N=33 단일 |
+| 라이선스 | map별 혼합 | CC BY-NC-SA 4.0 |
+
+[¹¹C]UCB-J PET의 다른 공개 cohort로는 Yale의 [finnema2016-ucbj N=76](https://netneurolab.github.io/neuromaps/listofmaps.html) 등이 [[neuromaps-toolbox|neuromaps]] 카탈로그에 있으나, 이들은 상대값이거나 단일 스캐너가 아닌 경우가 많아 Tuncel 2024가 현재까지 절대 정량 + cerebellum 포함 기준으로는 가장 완결된 자료다.
 
 ## 참고
 
-- 논문: [Tuncel H et al. 2024 *J Neurosci*](https://www.jneurosci.org/content/44/33/e1750232024)
+- 논문: Tuncel H, Boellaard R, Coello C, Courault P, Lammertsma AA, Ganz M, Knudsen GM. (2024). A standardized absolute quantification of the brain synaptic density using [¹¹C]UCB-J PET. *Journal of Neuroscience* 44(33):e1750232024. [doi link](https://www.jneurosci.org/content/44/33/e1750232024)
 - 다운로드: [xtra.nru.dk/SV2A-atlas](https://xtra.nru.dk/SV2A-atlas/)
-- Tracer 배경: [Finnema SJ et al. 2016 *Sci Transl Med*](https://www.science.org/doi/10.1126/scitranslmed.aaf6667) ([¹¹C]UCB-J 첫 in vivo 인간 사용)
-- SV2A 리뷰: [Heurling K et al. 2019 *Neuroimage*](https://doi.org/10.1016/j.neuroimage.2019.02.056)
-- 내부: [[hansen-2022-pet-atlas]] · [[pet-measurement-physics]] · [[pet-landscape-2024-2026]]
-- 관련 데이터셋: [[neuromaps-toolbox]] (finnema2016-ucbj도 catalog에 존재, 다른 N=76 코호트)
+- Tracer 개발: Finnema SJ, Nabulsi NB, Eid T, et al. (2016). Imaging synaptic density in the living human brain. *Science Translational Medicine* 8(348):348ra96. [doi](https://www.science.org/doi/10.1126/scitranslmed.aaf6667)
+- SV2A 분자·영상 리뷰: Heurling K, Ashton NJ, Leuzy A, et al. (2019). Synaptic vesicle protein 2A as a potential biomarker in synaptopathies. *Neuroimage* 192:97-110
+- 관련 entity: [[hansen-2022-pet-atlas]] · [[neuromaps-toolbox]] · [[pet-measurement-physics]]

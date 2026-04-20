@@ -9,10 +9,20 @@ sources:
   - "[[neurotransmitter-atlas-research]]"
   - "[[pet-measurement-physics]]"
   - "[[reference-platforms]]"
+  - "[[hansen-2022-pet-atlas]]"
+  - "[[sv2a-atlas-tuncel-2024]]"
+  - "[[neuromaps-toolbox]]"
+  - "[[julich-brain-atlas]]"
+  - "[[openneuropet]]"
 filed_from_query: false
 relations:
   uses:
     - "[[pet-measurement-physics]]"
+    - "[[hansen-2022-pet-atlas]]"
+    - "[[sv2a-atlas-tuncel-2024]]"
+    - "[[neuromaps-toolbox]]"
+    - "[[julich-brain-atlas]]"
+    - "[[openneuropet]]"
   depends_on:
     - "[[neurotransmitter-atlas-research]]"
 tags: [distilled, pet, atlas, landscape, 2024, 2025, 2026]
@@ -22,7 +32,7 @@ tags: [distilled, pet, atlas, landscape, 2024, 2025, 2026]
 
 > 응축 기간: 2026-04-20 1차 web research · 출처 12종 (papers + repos + scanner specs)
 
-Hansen 2022 ([[neurotransmitter-atlas-research]])이 SeeBrain의 [[../scripts/build-pet-receptors|build-pet-receptors.mjs]] 와 [[../scripts/build-pet-voxels|build-pet-voxels.py]] 의 데이터 출처지만, 그 이후 2024-2026 사이 PET 데이터·하드웨어·방법론에 큰 변화가 있어 정리.
+[[hansen-2022-pet-atlas|Hansen 2022]]가 SeeBrain의 [[../scripts/build-pet-receptors|build-pet-receptors.mjs]] 와 [[../scripts/build-pet-voxels|build-pet-voxels.py]] 의 데이터 출처지만, 그 이후 2024-2026 사이 PET 데이터·하드웨어·방법론에 큰 변화가 있어 정리. 각 데이터셋 원천 지식은 개별 entity 페이지로 분해됨 — [[hansen-2022-pet-atlas]] · [[sv2a-atlas-tuncel-2024]] · [[neuromaps-toolbox]] · [[julich-brain-atlas]] · [[openneuropet]].
 
 ## Question
 
@@ -30,7 +40,7 @@ Hansen 2022 18 receptor × Cammoun scale033 데이터 외에 **현재 기준 더
 
 ## Findings
 
-### 1. neuromaps가 사실상 PET 데이터의 통합 허브 ([netneurolab/neuromaps](https://github.com/netneurolab/neuromaps))
+### 1. neuromaps가 사실상 PET 데이터의 통합 허브 ([[neuromaps-toolbox]])
 
 Hansen 2022 시점 19 맵 → 2024년 25+ 맵으로 확장. 통합 toolbox로 MNI152·fsaverage·fsLR·CIVET 변환 자동화.
 
@@ -45,7 +55,7 @@ Hansen 이후 추가된 주요 맵:
 
 → SeeBrain은 neuromaps Python toolbox로 fetch해 build-pet-voxels.py에 추가 채널로 합칠 수 있음.
 
-### 2. SV2A 시냅스 밀도 Atlas — Tuncel et al. 2024 ⭐
+### 2. SV2A 시냅스 밀도 Atlas — Tuncel et al. 2024 ⭐ ([[sv2a-atlas-tuncel-2024]])
 
 [J Neurosci 44(33) e1750232024](https://www.jneurosci.org/content/44/33/e1750232024). [다운로드: xtra.nru.dk/SV2A-atlas](https://xtra.nru.dk/SV2A-atlas/).
 
@@ -100,10 +110,10 @@ Hansen 이후 추가된 주요 맵:
 ### 7. Methodology 개선
 
 - **절대 정량화 추세**: BPND z-score → pmol/mL Bmax (autoradiography calibration). SV2A atlas이 첫 대규모 사례
-- **BIDS-PET 표준화** ([OpenNeuroPET](https://openneuropet.github.io/)): NRU·NIMH·MGH·Stanford 컨소시엄. 메타데이터 + 처리 파이프라인 표준화. PET2BIDS 도구
+- **BIDS-PET 표준화** ([[openneuropet|OpenNeuroPET]]): NRU·NIMH·MGH·Stanford 컨소시엄. 메타데이터 + 처리 파이프라인 표준화. PET2BIDS 도구
 - **Cerebellum reference 대체**: centrum semiovale (대뇌 백질), cerebellar white matter, population-based input function. 5HT 측정 시 Pinborg 2017이 권장한 cerebellar hemisphere only도 확산
 
-### 8. Jülich Brain Atlas (autoradiography, 별 트랙)
+### 8. Jülich Brain Atlas ([[julich-brain-atlas]], autoradiography, 별 트랙)
 
 [Release 3.1 (2026-02)](https://ebrains.eu/news-and-events/2024/new-release-of-the-julich-brain-atlas-adds-52-new-maps). EBRAINS 인프라. **In vitro autoradiography**라 PET와 다른 modality — z-score 색맵 합치기 부적절. License CC BY-NC-SA. cerebellar nuclei 일부 포함.
 
@@ -115,7 +125,8 @@ Hansen 이후 추가된 주요 맵:
 | data | `public/data/sv2a_voxels.bin` | SV2A atlas → 별도 binary, 별도 modality 라벨 |
 | ui | `src/components/ui/ReceptorPanel.tsx` | "수용체 PET" / "시냅스 PET" 카테고리 분리 |
 | store | `src/stores/brain-store.ts` | overlay modality 슬롯 추가 |
-| wiki | `entities/sv2a-atlas-tuncel-2024.md` | 신규 entity 페이지 후보 |
+| wiki | [[sv2a-atlas-tuncel-2024]] | ✅ 작성됨 (2026-04-20) |
+| wiki | [[hansen-2022-pet-atlas]] · [[neuromaps-toolbox]] · [[julich-brain-atlas]] · [[openneuropet]] | ✅ 작성됨 (2026-04-20) |
 | wiki | `concepts/pet-measurement-physics.md` | 절대 정량화·NeuroEXPLORER 섹션 보강 가능 |
 
 ## Lessons

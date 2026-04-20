@@ -6,6 +6,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BRAIN_REGIONS, type Lobe } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
 import { getReceptorTexture, type ReceptorVoxelTexture } from '../../utils/pet-voxels';
+import { getChannelTexture, colormapToShaderId } from '../../utils/overlays';
 
 type BrainGLTF = GLTF & { scene: THREE.Group };
 
@@ -79,6 +80,9 @@ export function Subcortical() {
     receptorData,
     receptorMode,
     petVoxels,
+    activeOverlay,
+    loadedOverlays,
+    overlayManifest,
   } = useBrainStore();
 
   // regionId → Hansen subcortex row index. Rebuilt when receptorData arrives.
@@ -171,21 +175,50 @@ export function Subcortical() {
   }, [receptorMode, activeReceptor, receptorData, pieces, subcortexRowByRegionId]);
 
   // Phase 3 (voxel): per-receptor 3D texture for continuous in-mesh sampling.
-  // Only allocated when receptorMode === 'voxel'. Reused across subcortical
-  // pieces that have Hansen coverage (the cerebellum primitives are grayed
-  // out separately via SubcorticalMesh's `noPetData` flag).
+  // Legacy path — only allocated when the multi-overlay path is INACTIVE
+  // and the user is on the legacy receptorMode === 'voxel'.
   const voxelTexEntry = useMemo(() => {
+    if (activeOverlay) return null;
     if (receptorMode !== 'voxel') return null;
     if (!activeReceptor || !petVoxels) return null;
     return getReceptorTexture(petVoxels, activeReceptor);
-  }, [receptorMode, activeReceptor, petVoxels]);
+  }, [activeOverlay, receptorMode, activeReceptor, petVoxels]);
 
-  // Free texture when receptor or mode changes (effect cleanup).
+  // Multi-overlay path — wins when activeOverlay is set. Same shape as the
+  // legacy entry so SubcorticalMesh consumes either uniformly.
+  const overlayTexEntry = useMemo(() => {
+    if (!activeOverlay) return null;
+    const dataset = loadedOverlays.get(activeOverlay.overlayId);
+    if (!dataset) return null;
+    const ent = getChannelTexture(dataset, activeOverlay.channelId);
+    if (!ent) return null;
+    return ent;
+  }, [activeOverlay, loadedOverlays]);
+
+  // Per-overlay metadata used to pick colormap + cerebellum coverage.
+  const overlayInfo = useMemo(() => {
+    if (!activeOverlay) return null;
+    const entry = overlayManifest?.overlays.find(
+      (o) => o.id === activeOverlay.overlayId,
+    );
+    if (!entry) return null;
+    return {
+      colormapId: colormapToShaderId(entry.colormap),
+      cerebellumCovered: entry.coverage.cerebellum,
+    };
+  }, [activeOverlay, overlayManifest]);
+
+  // Free textures when source changes (effect cleanup).
   useEffect(() => {
     return () => {
       if (voxelTexEntry) voxelTexEntry.texture.dispose();
     };
   }, [voxelTexEntry]);
+  useEffect(() => {
+    return () => {
+      if (overlayTexEntry) overlayTexEntry.texture.dispose();
+    };
+  }, [overlayTexEntry]);
 
   return (
     <group>
@@ -202,13 +235,20 @@ export function Subcortical() {
           region?.neurotransmitters.includes(highlightedTransmitter)
         );
         const heatColor = heatmapColorByIndex?.get(i) ?? null;
-        // Pieces without Hansen subcortex coverage (cerebellum L/R) are grayed
-        // out when any PET overlay is active, so the user reads "no data
-        // here" instead of "low density". The flag is generic — it applies
-        // to any future primitive that has no Hansen mapping.
-        const noPetData =
-          activeReceptor !== null && p.regionId !== null &&
-          !subcortexRowByRegionId.has(p.regionId);
+        // Cerebellum gray-out logic — depends on whether the *active*
+        // overlay covers cerebellum (SV2A does, Hansen receptor PET does
+        // not). When the new overlay system is active, use its coverage
+        // flag; otherwise fall back to the legacy "regionId not in
+        // Hansen subcortex map" check.
+        const isCerebellum = (p.regionId ?? '').startsWith('cerebellum');
+        const noPetData = activeOverlay
+          ? (isCerebellum && overlayInfo?.cerebellumCovered === false)
+          : (activeReceptor !== null && p.regionId !== null &&
+             !subcortexRowByRegionId.has(p.regionId));
+
+        // Multi-overlay tex wins; legacy voxel mode is the fallback.
+        const tex = overlayTexEntry ??
+          (receptorMode === 'voxel' ? voxelTexEntry : null);
 
         return (
           <SubcorticalMesh
@@ -221,7 +261,8 @@ export function Subcortical() {
               !activeReceptor && highlightedTransmitter !== null
             }
             heatmapColor={heatColor}
-            voxelTex={receptorMode === 'voxel' ? voxelTexEntry : null}
+            voxelTex={tex}
+            colormapId={overlayInfo?.colormapId ?? 0}
             noPetData={noPetData}
             visibleLobes={visibleLobes}
             transparencyMode={transparencyMode}
@@ -265,8 +306,17 @@ interface MeshProps {
    *  means fall back to the anatomical `piece.color`. Used in parcel mode. */
   heatmapColor: THREE.Color | null;
   /** Voxel-mode 3D texture entry (shared across pieces). null means voxel
-   *  mode inactive — use heatmapColor / piece.color instead. */
-  voxelTex: ReceptorVoxelTexture | null;
+   *  mode inactive — use heatmapColor / piece.color instead. The shape is
+   *  intentionally compatible with both the legacy ReceptorVoxelTexture
+   *  and the new overlays.ChannelTexture. */
+  voxelTex:
+    | ReceptorVoxelTexture
+    | { texture: THREE.Data3DTexture; scale: number; offset: number;
+        rangeMin?: number; rangeMax?: number; zscoreMin?: number; zscoreMax?: number }
+    | null;
+  /** Numeric colormap id for the shader (0=viridis 1=inferno …). Driven by
+   *  the active overlay's modality. */
+  colormapId: number;
   /** PET overlay is active but this piece has no Hansen coverage (e.g.
    *  cerebellum). Force a neutral gray so the absence is visible. */
   noPetData: boolean;
@@ -285,6 +335,7 @@ function SubcorticalMesh({
   anyTransmitterHighlighted,
   heatmapColor,
   voxelTex,
+  colormapId,
   noPetData,
   visibleLobes,
   transparencyMode,
@@ -386,6 +437,7 @@ function SubcorticalMesh({
     mat.userData.uVoxelMax = { value: 1.0 };
     mat.userData.uVoxelActive = { value: 0 };
     mat.userData.uNoPetData = { value: 0 };
+    mat.userData.uColormapId = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uVoxelTex = mat.userData.uVoxelTex;
@@ -395,6 +447,7 @@ function SubcorticalMesh({
       shader.uniforms.uVoxelMax = mat.userData.uVoxelMax;
       shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
       shader.uniforms.uNoPetData = mat.userData.uNoPetData;
+      shader.uniforms.uColormapId = mat.userData.uColormapId;
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -421,6 +474,7 @@ function SubcorticalMesh({
            uniform float uVoxelMax;
            uniform float uVoxelActive;
            uniform float uNoPetData;
+           uniform int uColormapId;
            varying vec3 vMni;
 
            vec3 viridis(float t) {
@@ -428,6 +482,38 @@ function SubcorticalMesh({
              const vec3 c1 = vec3(0.129, 0.567, 0.551);
              const vec3 c2 = vec3(0.993, 0.906, 0.144);
              return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 inferno(float t) {
+             const vec3 c0 = vec3(0.001, 0.000, 0.014);
+             const vec3 c1 = vec3(0.730, 0.215, 0.330);
+             const vec3 c2 = vec3(0.988, 1.000, 0.645);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 plasma(float t) {
+             const vec3 c0 = vec3(0.050, 0.030, 0.530);
+             const vec3 c1 = vec3(0.798, 0.280, 0.470);
+             const vec3 c2 = vec3(0.940, 0.975, 0.131);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 magma(float t) {
+             const vec3 c0 = vec3(0.001, 0.000, 0.014);
+             const vec3 c1 = vec3(0.715, 0.215, 0.475);
+             const vec3 c2 = vec3(0.987, 0.991, 0.749);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 hotmap(float t) {
+             vec3 c = vec3(0.0);
+             c.r = clamp(t * 3.0, 0.0, 1.0);
+             c.g = clamp(t * 3.0 - 1.0, 0.0, 1.0);
+             c.b = clamp(t * 3.0 - 2.0, 0.0, 1.0);
+             return c;
+           }
+           vec3 applyColormap(int id, float t) {
+             if (id == 1) return inferno(t);
+             if (id == 2) return plasma(t);
+             if (id == 3) return magma(t);
+             if (id == 4) return hotmap(t);
+             return viridis(t);
            }
 
            // FSL/SPM canonical 2mm MNI152 affine inverse (matches BrainCortex).
@@ -455,7 +541,7 @@ function SubcorticalMesh({
              float zscore = u8 * uVoxelScale + uVoxelOffset;
              float range = max(uVoxelMax - uVoxelMin, 1e-5);
              float t = clamp((zscore - uVoxelMin) / range, 0.0, 1.0);
-             vec3 mapped = viridis(t);
+             vec3 mapped = applyColormap(uColormapId, t);
              diffuseColor.rgb = mix(diffuseColor.rgb, mapped, inside * 0.92);
            }`
         )
@@ -489,20 +575,32 @@ function SubcorticalMesh({
   }, [heatmapColor, piece.color, material]);
 
   // Sync per-piece voxel uniforms when shared texture or noPetData flips.
+  // voxelTex shape covers both the legacy ReceptorVoxelTexture
+  // (zscoreMin/zscoreMax fields) and the new overlays.ChannelTexture
+  // (rangeMin/rangeMax fields) — read whichever pair is present.
   useEffect(() => {
     const u = material.userData;
     u.uNoPetData.value = noPetData ? 1 : 0;
+    u.uColormapId.value = colormapId;
     if (voxelTex) {
+      const min =
+        ('rangeMin' in voxelTex ? voxelTex.rangeMin : undefined) ??
+        ('zscoreMin' in voxelTex ? voxelTex.zscoreMin : undefined) ??
+        -1;
+      const max =
+        ('rangeMax' in voxelTex ? voxelTex.rangeMax : undefined) ??
+        ('zscoreMax' in voxelTex ? voxelTex.zscoreMax : undefined) ??
+        1;
       u.uVoxelTex.value = voxelTex.texture;
       u.uVoxelScale.value = voxelTex.scale;
       u.uVoxelOffset.value = voxelTex.offset;
-      u.uVoxelMin.value = voxelTex.zscoreMin;
-      u.uVoxelMax.value = voxelTex.zscoreMax;
+      u.uVoxelMin.value = min;
+      u.uVoxelMax.value = max;
       u.uVoxelActive.value = noPetData ? 0 : 1;
     } else {
       u.uVoxelActive.value = 0;
     }
-  }, [voxelTex, noPetData, material]);
+  }, [voxelTex, noPetData, colormapId, material]);
 
   if (!isVisible) return null;
 

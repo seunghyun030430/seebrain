@@ -5,6 +5,7 @@ import type { Lobe } from '../../data/brain-regions';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { NeurotransmitterPanel } from './NeurotransmitterPanel';
 import { ReceptorPanel } from './ReceptorPanel';
+import { OverlayPanel } from './OverlayPanel';
 
 /**
  * Cortical lobes that live on the cortex surface itself — controlled via
@@ -359,7 +360,12 @@ export function ControlPanel() {
       {/* Neurotransmitter browser — Tier A (curated) */}
       <NeurotransmitterPanel />
 
-      {/* PET receptor heatmap — Tier B (Hansen 2022) */}
+      {/* PET overlay — multi-modality (Hansen receptor PET, malen-D2,
+          Tuncel SV2A, future tau / neuroinflammation). */}
+      <OverlayPanel />
+
+      {/* Legacy parcel-mode receptor panel (DK 34, Hansen-only). Kept for
+          comparison while the overlay system stabilizes. */}
       <ReceptorPanel />
 
       {/* Scenarios */}

@@ -2,6 +2,23 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-04-20] ingest | PET 데이터셋 5종 entity 페이지화
+
+**발단**: 사용자 요청 — "pet-landscape-2024-2026 문서를 소화해서 각 데이터셋에 대한 원천 지식을 문서로 정리하자". [[pet-landscape-2024-2026]] synthesis가 다루는 dataset·hub·표준을 first-class entity로 승격.
+
+**작성한 entity 페이지**:
+1. [[hansen-2022-pet-atlas]] — 현 SeeBrain PET overlay 1차 데이터. 19 receptor × N≈1200, 18 tracer 세부 + 한계 4종
+2. [[sv2a-atlas-tuncel-2024]] — Tuncel 2024 synaptic density. HRRT 1.22mm voxel + pmol/mL 절대 정량 + cerebellum 포함. Hansen 3대 한계 정면 돌파
+3. [[neuromaps-toolbox]] — netneurolab 통합 허브. 25+ 맵, 좌표계 변환 API, Hansen 대체 경로
+4. [[julich-brain-atlas]] — autoradiography 별 트랙. PET과 단위 불일치 경고
+5. [[openneuropet]] — BIDS-PET 표준, raw PET 데이터 상류
+
+**index·synthesis 갱신**:
+- [[index]]에 PET / receptor density 섹션 추가 (5 entity)
+- [[pet-landscape-2024-2026]]에 새 entity들로 링크 보강 예정
+
+**의도**: synthesis의 "응축된 발견"을 각 원천에 대한 독립 재사용 가능한 entity로 분해 → 다음에 누군가 "SV2A atlas가 뭐야"라고 물으면 synthesis 전체를 읽지 않고도 답 가능. CLAUDE-WIKI v2의 "Episodic → Semantic 승격" 규칙 ([[CLAUDE-WIKI#승격-규칙]]) 실행.
+
 ## [2026-04-17] refactor | Procedural 껍질 → fsaverage6 + Brainstorm ASEG 진짜 메쉬로 교체
 
 **발단**: 사용자 요청 — "토이프로젝트 느낌 지우고 전문 툴처럼 제대로 만들어. 일단 3D모델 더 상세한 데이터 가져와서 진짜 뇌처럼".
@@ -812,3 +829,57 @@ Wiki v2 schema 점진 마이그레이션 wave 2. 처음 12개(legacy confidence)
 - 잠재 후속 작업 5개 식별 (SV2A 통합, D2 교체, modality 분리 UI 등)
 
 **가치**: SeeBrain이 Hansen 2022만 보던 시야를 2024-2026 PET 생태계 전체로 확장. 특히 SV2A atlas는 cerebellum 회색 처리(우리 직전 작업)를 데이터화로 대체할 수 있는 즉시 가용 자산.
+
+## [2026-04-20] feat | multi-modality overlay infrastructure (Hansen + malen-D2 + SV2A)
+
+**발단**: [[pet-landscape-2024-2026]] research에서 SV2A atlas (cerebellum 포함, 절대 정량) + malen-D2 (N=156, Hansen N=49 대체 후보) 식별. 사용자: "neuromaps는 나중에 하고 별도로 다 연결해보자. 거기서 배우는 게 또 있으니까. malen-D2로 업그레이드, SV2A부터 추가해서 시각화해보자."
+
+**구현 — 6 layer 통합 작업**:
+
+**1. Build pipeline (Python plugin pattern)**
+- `scripts/atlases/base.py` — AtlasBlob/ChannelMeta dataclass, MNI152 2mm canonical grid, 공용 download/load/zscore/quantize 유틸
+- `scripts/atlases/hansen_2022.py` — 기존 build-pet-voxels.py 로직 포팅, 18 receptor weighted z-score
+- `scripts/atlases/malen_2022_d2.py` — OSF (4mw3a/6690204a44dc2402248cb51c) 직접 다운로드, raclopride N=156
+- `scripts/atlases/tuncel_2024_sv2a.py` — xtra.nru.dk/SV2A-atlas/data/SV2A_atlas.zip 다운로드 + Bmax.mean.MNI152.sm5.nii.gz 추출, **pmol/mL 절대값 보존 (z-score 안 함)**
+- `scripts/build-overlays.py` — 메인 runner, `public/data/overlays/{manifest.json, <id>.bin, <id>.json}` 출력
+
+**2. Browser loader** (`src/utils/overlays.ts`)
+- `loadManifest()` lazy singleton, `loadOverlay(id)` per-overlay lazy fetch+캐시
+- `getChannelTexture(dataset, channelId)` — int8→uint8 +128 shift fold해서 dequant offset에 합침 → Three.js Data3DTexture
+- `colormapToShaderId(c)` — 셰이더 분기용 정수 매핑 (viridis=0, inferno=1, plasma=2, magma=3, hot=4)
+
+**3. Store** (`src/stores/brain-store.ts`)
+- 신규: `overlayManifest`, `loadedOverlays: Map`, `activeOverlay: {overlayId, channelId}` + setters
+- 기존 `petVoxels`/`activeReceptor` deprecated 표시, parcel mode legacy로 보존
+
+**4. Shader — cortex + subcortex**
+- 5종 colormap 함수 추가 (viridis/inferno/plasma/magma/hot) + `applyColormap(id, t)` dispatch
+- `uColormapId` uniform 신규, voxel 분기에서 dispatch
+- BrainCortex: 신규 useEffect (`activeOverlay` 변화 → 3D texture 교체 + colormap)
+- Subcortical: `voxelTex` prop 양 형식(legacy ReceptorVoxelTexture + 신 ChannelTexture) 호환, `colormapId` prop 추가, cerebellum gray-out은 overlay coverage 기반으로 동적 (Hansen→회색, SV2A→데이터)
+
+**5. UI** (`src/components/ui/OverlayPanel.tsx` 신규)
+- modality 탭 (수용체 PET / 시냅스 밀도) — manifest 기반 자동 생성
+- overlay 단위 그룹화 (Hansen 18ch / Malén 1ch / Tuncel 1ch)
+- legend: 채널 단위·colormap gradient·coverage 안내 (소뇌 데이터 포함 ✓ vs 회색)
+- ReceptorPanel은 legacy parcel mode용으로 보존
+
+**6. Wiki entities** (사용자 5 페이지 작성)
+- [[hansen-2022-pet-atlas]] [[sv2a-atlas-tuncel-2024]] [[neuromaps-toolbox]] [[julich-brain-atlas]] [[openneuropet]]
+- [[index]] Entities 섹션에 PET/receptor 데이터셋 5종 등재
+- [[pet-landscape-2024-2026]] sources/relations 풍부화
+
+**시각 검증** (Claude Preview MCP, dev server):
+- Hansen D2 (flb457): viridis, range -0.84~5.79
+- Malén D2 (raclopride N=156): viridis, range -1.67~5.37 (다른 분포 — striatum 강조, cortex 약함)
+- Tuncel SV2A: **inferno** (시각적 modality 구분 즉각적), range 0~656.50 pmol/mL, **소뇌 데이터 포함 ✓**
+
+**라이선스**: 3 atlas 모두 CC BY-NC-SA 4.0 일관됨.
+
+**의식적 결정**:
+- neuromaps 통합 보류 (사용자 결정) — 직접 URL fetch로 학습 효과 + 의존성 최소화
+- malen-D2를 Hansen D2 대체가 아니라 **별도 채널**로 추가 (raclopride vs flb457은 trade-off)
+- 단일 active overlay 정책 (multi-overlay 동시 표시는 색맵 mixing 문제로 거부)
+- OverlayPanel + ReceptorPanel 동시 마운트 (전환기 비교용. 안정화 후 ReceptorPanel 제거 예정)
+
+**누적 효과**: Hansen 18 receptor → Hansen 18 + malen-D2 + SV2A = 20 채널, 2 modality. cerebellum 빈칸 SV2A로 해결됨. **인프라 추가 = atlas plugin 1 파일 + manifest 1줄**로 미래 tau/COX/FDG 확장 준비.

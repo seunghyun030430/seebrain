@@ -1,0 +1,70 @@
+{
+  "id": "malen_d2_v2022",
+  "modality": "receptor_pet",
+  "displayName": "Mal\u00e9n 2022 \u2014 D2 raclopride (N=156, large cohort)",
+  "shape": {
+    "channels": 1,
+    "x": 91,
+    "y": 109,
+    "z": 91
+  },
+  "dtype": "int8",
+  "mniAffine": [
+    [
+      -2.0,
+      0.0,
+      0.0,
+      90.0
+    ],
+    [
+      0.0,
+      2.0,
+      0.0,
+      -126.0
+    ],
+    [
+      0.0,
+      0.0,
+      2.0,
+      -72.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "voxelSizeMm": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "colormap": "viridis",
+  "coverage": {
+    "cortex": true,
+    "subcortex": true,
+    "cerebellum": false
+  },
+  "license": "CC BY-NC-SA 4.0",
+  "citation": {
+    "primary": "Mal\u00e9n et al. 2022, NeuroImage 255:119149.",
+    "doi": "10.1016/j.neuroimage.2022.119149",
+    "data": "osf.io/4mw3a (via neuromaps project storage)"
+  },
+  "channels": [
+    {
+      "id": "D2_raclopride",
+      "label": "D2 (raclopride, N=156)",
+      "transmitter": "dopamine",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.02771096201393548,
+      "offset": 1.854029357433319,
+      "rangeMin": -1.6652628183364868,
+      "rangeMax": 5.373321533203125,
+      "voxelCountNonzero": 902629,
+      "notes": "Mal\u00e9n 2022 \u2014 striatum-strong, extra-striatal weak. Complementary to Hansen D2 (flb457)."
+    }
+  ]
+}

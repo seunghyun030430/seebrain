@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "builtAt": "2026-04-20T08:42:02.309894Z",
+  "modalities": [
+    {
+      "id": "receptor_pet",
+      "label": "\uc218\uc6a9\uccb4 PET",
+      "colormapDefault": "viridis",
+      "description": "\uc2e0\uacbd\uc804\ub2ec\ubb3c\uc9c8 \uc218\uc6a9\uccb4 / \uc218\uc1a1\uccb4 PET \uc601\uc0c1 (z-score)"
+    },
+    {
+      "id": "synaptic_density",
+      "label": "\uc2dc\ub0c5\uc2a4 \ubc00\ub3c4",
+      "colormapDefault": "inferno",
+      "description": "SV2A vesicle \ub2e8\ubc31\uc9c8 PET \u2014 \uc2dc\ub0c5\uc2a4 \uac1c\uc218 proxy (pmol/mL)"
+    }
+  ],
+  "overlays": [
+    {
+      "id": "hansen_receptors_v2022",
+      "modality": "receptor_pet",
+      "displayName": "Hansen 2022 \u2014 receptor PET (18 channels)",
+      "binFile": "hansen_receptors_v2022.bin",
+      "metaFile": "hansen_receptors_v2022.json",
+      "channelCount": 18,
+      "colormap": "viridis",
+      "coverage": {
+        "cortex": true,
+        "subcortex": true,
+        "cerebellum": false
+      },
+      "license": "CC BY-NC-SA 4.0"
+    },
+    {
+      "id": "malen_d2_v2022",
+      "modality": "receptor_pet",
+      "displayName": "Mal\u00e9n 2022 \u2014 D2 raclopride (N=156, large cohort)",
+      "binFile": "malen_d2_v2022.bin",
+      "metaFile": "malen_d2_v2022.json",
+      "channelCount": 1,
+      "colormap": "viridis",
+      "coverage": {
+        "cortex": true,
+        "subcortex": true,
+        "cerebellum": false
+      },
+      "license": "CC BY-NC-SA 4.0"
+    },
+    {
+      "id": "sv2a_synapse_v2024",
+      "modality": "synaptic_density",
+      "displayName": "Tuncel 2024 \u2014 SV2A synaptic density",
+      "binFile": "sv2a_synapse_v2024.bin",
+      "metaFile": "sv2a_synapse_v2024.json",
+      "channelCount": 1,
+      "colormap": "inferno",
+      "coverage": {
+        "cortex": true,
+        "subcortex": true,
+        "cerebellum": true
+      },
+      "license": "CC BY-NC-SA 4.0"
+    }
+  ]
+}

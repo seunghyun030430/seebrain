@@ -1,0 +1,70 @@
+{
+  "id": "sv2a_synapse_v2024",
+  "modality": "synaptic_density",
+  "displayName": "Tuncel 2024 \u2014 SV2A synaptic density",
+  "shape": {
+    "channels": 1,
+    "x": 91,
+    "y": 109,
+    "z": 91
+  },
+  "dtype": "int8",
+  "mniAffine": [
+    [
+      -2.0,
+      0.0,
+      0.0,
+      90.0
+    ],
+    [
+      0.0,
+      2.0,
+      0.0,
+      -126.0
+    ],
+    [
+      0.0,
+      0.0,
+      2.0,
+      -72.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "voxelSizeMm": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "colormap": "inferno",
+  "coverage": {
+    "cortex": true,
+    "subcortex": true,
+    "cerebellum": true
+  },
+  "license": "CC BY-NC-SA 4.0",
+  "citation": {
+    "primary": "Tuncel et al. 2024, J Neurosci 44(33):e1750232024.",
+    "doi": "10.1523/JNEUROSCI.1750-23.2024",
+    "data": "xtra.nru.dk/SV2A-atlas"
+  },
+  "channels": [
+    {
+      "id": "SV2A",
+      "label": "\uc2dc\ub0c5\uc2a4 \ubc00\ub3c4 (SV2A)",
+      "transmitter": null,
+      "receptorType": null,
+      "units": "pmol/mL",
+      "scale": 2.5846517396828457,
+      "offset": 328.25075493918484,
+      "rangeMin": -1.600053656147793e-05,
+      "rangeMax": 656.5015258789062,
+      "voxelCountNonzero": 782509,
+      "notes": "Bmax via postmortem [3H]UCB-J calibration. Cerebellum 341 \u00b1 55 pmol/mL (lowest among subcortical)."
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useBrainStore } from '../../stores/brain-store';
 import { resolveDkPick, isDkSynthesizedId, getDkIdForRegion } from '../../data/dk-to-region';
 import { getReceptorTexture } from '../../utils/pet-voxels';
+import { getChannelTexture, colormapToShaderId } from '../../utils/overlays';
 
 type BrainGLTF = GLTF & {
   nodes: Record<string, THREE.Mesh>;
@@ -60,6 +61,9 @@ export function BrainCortex({
   const receptorData = useBrainStore((s) => s.receptorData);
   const petVoxels = useBrainStore((s) => s.petVoxels);
   const receptorMode = useBrainStore((s) => s.receptorMode);
+  const activeOverlay = useBrainStore((s) => s.activeOverlay);
+  const loadedOverlays = useBrainStore((s) => s.loadedOverlays);
+  const overlayManifest = useBrainStore((s) => s.overlayManifest);
 
   // Pial material — tissue tones + DK region color painted per-vertex,
   // modulated by sulcal depth so gyri read brighter than sulci. Region
@@ -99,6 +103,10 @@ export function BrainCortex({
     mat.userData.uVoxelMin = { value: -1.0 };
     mat.userData.uVoxelMax = { value: 1.0 };
     mat.userData.uVoxelActive = { value: 0 };
+    // 0=viridis, 1=inferno, 2=plasma, 3=magma, 4=hot — drives multi-modality
+    // colormap dispatch in the fragment shader. Receptor PET → viridis,
+    // synaptic density (SV2A) → inferno, etc.
+    mat.userData.uColormapId = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uAtlasBlend = mat.userData.uAtlasBlend;
@@ -115,6 +123,7 @@ export function BrainCortex({
       shader.uniforms.uVoxelMin = mat.userData.uVoxelMin;
       shader.uniforms.uVoxelMax = mat.userData.uVoxelMax;
       shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
+      shader.uniforms.uColormapId = mat.userData.uColormapId;
 
       // COLOR_0.rgb carries the DK atlas color, COLOR_0.a carries
       // normalized sulcal depth. _REGION is a custom per-vertex float
@@ -165,19 +174,54 @@ export function BrainCortex({
            uniform float uVoxelMin;
            uniform float uVoxelMax;
            uniform float uVoxelActive;
+           uniform int uColormapId;
            varying vec3 vRegionColor;
            varying float vSulc;
            varying float vRegionIdx;
            varying float vIsRight;
            varying vec3 vMni;
 
-           // Viridis colormap approximation — perceptually uniform, colour-blind
-           // friendly. t in [0,1].
+           // Per-modality colormap palette (3-stop linear approximations,
+           // good enough for shader-side use; matplotlib-faithful tables
+           // would need a 256x1 LUT texture which is overkill here).
            vec3 viridis(float t) {
              const vec3 c0 = vec3(0.267, 0.005, 0.329);
              const vec3 c1 = vec3(0.129, 0.567, 0.551);
              const vec3 c2 = vec3(0.993, 0.906, 0.144);
              return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 inferno(float t) {
+             const vec3 c0 = vec3(0.001, 0.000, 0.014);   // near-black
+             const vec3 c1 = vec3(0.730, 0.215, 0.330);   // red-magenta
+             const vec3 c2 = vec3(0.988, 1.000, 0.645);   // pale yellow
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 plasma(float t) {
+             const vec3 c0 = vec3(0.050, 0.030, 0.530);
+             const vec3 c1 = vec3(0.798, 0.280, 0.470);
+             const vec3 c2 = vec3(0.940, 0.975, 0.131);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 magma(float t) {
+             const vec3 c0 = vec3(0.001, 0.000, 0.014);
+             const vec3 c1 = vec3(0.715, 0.215, 0.475);
+             const vec3 c2 = vec3(0.987, 0.991, 0.749);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+           vec3 hotmap(float t) {
+             // simple black→red→yellow→white "hot" ramp
+             vec3 c = vec3(0.0);
+             c.r = clamp(t * 3.0, 0.0, 1.0);
+             c.g = clamp(t * 3.0 - 1.0, 0.0, 1.0);
+             c.b = clamp(t * 3.0 - 2.0, 0.0, 1.0);
+             return c;
+           }
+           vec3 applyColormap(int id, float t) {
+             if (id == 1) return inferno(t);
+             if (id == 2) return plasma(t);
+             if (id == 3) return magma(t);
+             if (id == 4) return hotmap(t);
+             return viridis(t);  // default
            }
 
            // MNI152 2mm voxel index from MNI mm. Inverse of the FSL/SPM
@@ -213,10 +257,11 @@ export function BrainCortex({
 
            vec3 heatCol = baseCol;
            if (uVoxelActive > 0.5) {
-             // Voxel mode: sample the 3D Hansen volume at this vertex's MNI
+             // Voxel mode: sample the 3D overlay at this vertex's MNI
              // position. GL returns the byte normalized to [0,1]; multiply by
              // 255 to recover the uint8 sample, then dequantize using the
-             // shift-folded scale/offset prepared by the loader.
+             // shift-folded scale/offset prepared by the loader. Colormap
+             // is selected via uColormapId (per-modality).
              vec3 uvw = mniToVoxelUVW(vMni);
              vec3 inGrid = step(vec3(0.0), uvw) * step(uvw, vec3(1.0));
              float inside = inGrid.x * inGrid.y * inGrid.z;
@@ -224,7 +269,7 @@ export function BrainCortex({
              float zscore = u8 * uVoxelScale + uVoxelOffset;
              float range = max(uVoxelMax - uVoxelMin, 1e-5);
              float t = clamp((zscore - uVoxelMin) / range, 0.0, 1.0);
-             vec3 mapped = viridis(t) * shade;
+             vec3 mapped = applyColormap(uColormapId, t) * shade;
              // Outside the volume: gracefully fall back to baseCol (no overlay).
              heatCol = mix(baseCol, mix(baseCol, mapped, 0.88), inside);
            } else if (uHeatmapActive > 0.5 && cIdx >= 0 && cIdx < 34) {
@@ -359,6 +404,38 @@ export function BrainCortex({
     u.uHeatmapMax.value = range.max;
     u.uHeatmapActive.value = 1;
   }, [activeReceptor, receptorData, receptorMode, petVoxels, pialMaterial]);
+
+  // New multi-overlay driver — wins over the legacy receptor path when
+  // `activeOverlay` is set. Consumes the modality-aware overlay registry
+  // so SV2A (inferno) / Hansen receptors (viridis) / future tau (hot)
+  // all share one shader code path with a dynamic colormap dispatch.
+  useEffect(() => {
+    const u = pialMaterial.userData;
+    if (!activeOverlay) return;          // legacy path will own uniforms
+    const dataset = loadedOverlays.get(activeOverlay.overlayId);
+    if (!dataset) return;
+    const ent = getChannelTexture(dataset, activeOverlay.channelId);
+    if (!ent) return;
+
+    const prev = u.uVoxelTex.value as THREE.Data3DTexture | null;
+    if (prev && prev !== ent.texture) prev.dispose();
+    u.uVoxelTex.value = ent.texture;
+    u.uVoxelScale.value = ent.scale;
+    u.uVoxelOffset.value = ent.offset;
+    u.uVoxelMin.value = ent.rangeMin;
+    u.uVoxelMax.value = ent.rangeMax;
+    u.uVoxelActive.value = 1;
+    u.uHeatmapActive.value = 0;          // suppress legacy parcel branch
+
+    // Pick the colormap from the manifest entry rather than the dataset
+    // (manifest is the source of truth for modality presentation).
+    const overlayEntry = overlayManifest?.overlays.find(
+      (o) => o.id === activeOverlay.overlayId,
+    );
+    u.uColormapId.value = colormapToShaderId(
+      overlayEntry?.colormap ?? dataset.meta.colormap ?? 'viridis',
+    );
+  }, [activeOverlay, loadedOverlays, overlayManifest, pialMaterial]);
 
   // Free the uploaded 3D texture when the cortex unmounts so we don't leak
   // GPU memory on hot-reload or scene tear-down.

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { BrainRegion, Lobe } from '../data/brain-regions';
 import type { PetVoxelDataset } from '../utils/pet-voxels';
+import type { OverlayManifest, OverlayDataset } from '../utils/overlays';
 
 export type ViewScale = 'macro' | 'meso' | 'micro';
 
@@ -75,9 +76,19 @@ interface BrainState {
   /** Voxel-level Hansen 2022 PET data (Phase 1: pipeline; Phase 2/3 wire to
    *  shaders). When `receptorMode === 'voxel'` the cortex/subcortex shaders
    *  sample a 3D texture at each vertex's MNI position instead of using the
-   *  parcel-averaged value, giving smooth continuous density. */
+   *  parcel-averaged value, giving smooth continuous density.
+   *  @deprecated kept temporarily for legacy parcel/voxel toggle path —
+   *  the new multi-overlay code uses `overlayManifest` + `loadedOverlays`. */
   petVoxels: PetVoxelDataset | null;
   receptorMode: 'parcel' | 'voxel';
+
+  /** Multi-modality overlay system (Hansen receptor PET, malen-D2,
+   *  Tuncel SV2A, future tau / neuroinflammation). Drives the shader's
+   *  voxel-mode pipeline. Each overlay has its own colormap and may or
+   *  may not cover the cerebellum. */
+  overlayManifest: OverlayManifest | null;
+  loadedOverlays: Map<string, OverlayDataset>;
+  activeOverlay: { overlayId: string; channelId: string } | null;
 
   // Layers visibility
   visibleLobes: Set<Lobe>;
@@ -111,6 +122,9 @@ interface BrainState {
   setActiveReceptor: (id: string | null) => void;
   setPetVoxels: (data: PetVoxelDataset) => void;
   setReceptorMode: (mode: 'parcel' | 'voxel') => void;
+  setOverlayManifest: (m: OverlayManifest) => void;
+  cacheOverlay: (id: string, data: OverlayDataset) => void;
+  setActiveOverlay: (a: { overlayId: string; channelId: string } | null) => void;
   toggleLobe: (lobe: Lobe) => void;
   setViewScale: (scale: ViewScale) => void;
   enterMesoView: (region: BrainRegion) => void;
@@ -140,6 +154,9 @@ export const useBrainStore = create<BrainState>((set) => ({
   receptorData: null,
   petVoxels: null,
   receptorMode: 'parcel',
+  overlayManifest: null,
+  loadedOverlays: new Map(),
+  activeOverlay: null,
   visibleLobes: new Set<Lobe>(['frontal', 'parietal', 'temporal', 'occipital', 'insular', 'subcortical', 'brainstem', 'cerebellum', 'white_matter']),
   opacity: {},
   viewScale: 'macro',
@@ -170,6 +187,21 @@ export const useBrainStore = create<BrainState>((set) => ({
   setPetVoxels: (data) => set({ petVoxels: data }),
   setReceptorMode: (mode) =>
     set((s) => (s.receptorMode === mode ? s : { receptorMode: mode })),
+  setOverlayManifest: (m) => set({ overlayManifest: m }),
+  cacheOverlay: (id, data) =>
+    set((s) => {
+      const next = new Map(s.loadedOverlays);
+      next.set(id, data);
+      return { loadedOverlays: next };
+    }),
+  setActiveOverlay: (a) =>
+    set((s) => {
+      if (a == null && s.activeOverlay == null) return s;
+      if (a && s.activeOverlay &&
+          a.overlayId === s.activeOverlay.overlayId &&
+          a.channelId === s.activeOverlay.channelId) return s;
+      return { activeOverlay: a };
+    }),
 
   toggleLobe: (lobe) => set((state) => {
     const next = new Set(state.visibleLobes);

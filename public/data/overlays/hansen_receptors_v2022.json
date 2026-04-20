@@ -1,0 +1,291 @@
+{
+  "id": "hansen_receptors_v2022",
+  "modality": "receptor_pet",
+  "displayName": "Hansen 2022 \u2014 receptor PET (18 channels)",
+  "shape": {
+    "channels": 18,
+    "x": 91,
+    "y": 109,
+    "z": 91
+  },
+  "dtype": "int8",
+  "mniAffine": [
+    [
+      -2.0,
+      0.0,
+      0.0,
+      90.0
+    ],
+    [
+      0.0,
+      2.0,
+      0.0,
+      -126.0
+    ],
+    [
+      0.0,
+      0.0,
+      2.0,
+      -72.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "voxelSizeMm": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "colormap": "viridis",
+  "coverage": {
+    "cortex": true,
+    "subcortex": true,
+    "cerebellum": false
+  },
+  "license": "CC BY-NC-SA 4.0",
+  "citation": {
+    "primary": "Hansen et al. 2022, Nature Neuroscience.",
+    "doi": "10.1038/s41593-022-01186-3",
+    "data": "github.com/netneurolab/hansen_receptors"
+  },
+  "channels": [
+    {
+      "id": "5HT1a",
+      "label": "5-HT1A",
+      "transmitter": "serotonin",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.017178092415877214,
+      "offset": 0.8251464366912842,
+      "rangeMin": -1.356471300125122,
+      "rangeMax": 3.0067641735076904,
+      "voxelCountNonzero": 226110,
+      "notes": "tracers=[('5HT1a_way_hc36_savli.nii', 36)] weighted-avg"
+    },
+    {
+      "id": "5HT1b",
+      "label": "5-HT1B",
+      "transmitter": "serotonin",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.016061597452388974,
+      "offset": 0.9660679697990417,
+      "rangeMin": -1.073754906654358,
+      "rangeMax": 3.0058908462524414,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('5HT1b_p943_hc22_savli.nii', 22), ('5HT1b_p943_hc65_gallezot.nii.gz', 65)] weighted-avg"
+    },
+    {
+      "id": "5HT2a",
+      "label": "5-HT2A",
+      "transmitter": "serotonin",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.012303649909852997,
+      "offset": -0.3301924467086792,
+      "rangeMin": -1.8927559852600098,
+      "rangeMax": 1.2323710918426514,
+      "voxelCountNonzero": 86699,
+      "notes": "tracers=[('5HT2a_cimbi_hc29_beliveau.nii', 29)] weighted-avg"
+    },
+    {
+      "id": "5HT4",
+      "label": "5-HT4",
+      "transmitter": "serotonin",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.028477228063298023,
+      "offset": 1.990799605846405,
+      "rangeMin": -1.6258083581924438,
+      "rangeMax": 5.607407569885254,
+      "voxelCountNonzero": 88063,
+      "notes": "tracers=[('5HT4_sb20_hc59_beliveau.nii', 59)] weighted-avg"
+    },
+    {
+      "id": "5HT6",
+      "label": "5-HT6",
+      "transmitter": "serotonin",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.01257372207528963,
+      "offset": 0.651542991399765,
+      "rangeMin": -0.9453197121620178,
+      "rangeMax": 2.248405694961548,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('5HT6_gsk_hc30_radhakrishnan.nii.gz', 30)] weighted-avg"
+    },
+    {
+      "id": "5HTT",
+      "label": "5-HTT (SERT)",
+      "transmitter": "serotonin",
+      "receptorType": "transporter",
+      "units": "z-score",
+      "scale": 0.024427778608217016,
+      "offset": 1.9193615317344666,
+      "rangeMin": -1.1829663515090942,
+      "rangeMax": 5.021689414978027,
+      "voxelCountNonzero": 91342,
+      "notes": "tracers=[('5HTT_dasb_hc100_beliveau.nii', 100)] weighted-avg"
+    },
+    {
+      "id": "A4B2",
+      "label": "\u03b14\u03b22 nicotinic",
+      "transmitter": "acetylcholine",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.014085815412791695,
+      "offset": 0.9811362326145172,
+      "rangeMin": -0.8077623248100281,
+      "rangeMax": 2.7700347900390625,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('A4B2_flubatine_hc30_hillmer.nii.gz', 30)] weighted-avg"
+    },
+    {
+      "id": "CB1",
+      "label": "CB1",
+      "transmitter": "anandamide",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.01117289418310631,
+      "offset": 0.6890529692173004,
+      "rangeMin": -0.7299045920372009,
+      "rangeMax": 2.1080105304718018,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('CB1_omar_hc77_normandin.nii.gz', 77)] weighted-avg"
+    },
+    {
+      "id": "D1",
+      "label": "D1",
+      "transmitter": "dopamine",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.018441829625077136,
+      "offset": 1.952781856060028,
+      "rangeMin": -0.38933050632476807,
+      "rangeMax": 4.294894218444824,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('D1_SCH23390_hc13_kaller.nii', 13)] weighted-avg"
+    },
+    {
+      "id": "D2",
+      "label": "D2 (flb457)",
+      "transmitter": "dopamine",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.02610513708722873,
+      "offset": 2.4704828560352325,
+      "rangeMin": -0.8448695540428162,
+      "rangeMax": 5.785835266113281,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('D2_flb457_hc37_smith.nii.gz', 37), ('D2_flb457_hc55_sandiego.nii.gz', 55)] weighted-avg"
+    },
+    {
+      "id": "DAT",
+      "label": "DAT",
+      "transmitter": "dopamine",
+      "receptorType": "transporter",
+      "units": "z-score",
+      "scale": 0.02862242732461043,
+      "offset": 1.0845032930374146,
+      "rangeMin": -2.5505449771881104,
+      "rangeMax": 4.7195515632629395,
+      "voxelCountNonzero": 234069,
+      "notes": "tracers=[('DAT_fpcit_hc174_dukart_spect.nii', 174)] weighted-avg"
+    },
+    {
+      "id": "GABAa",
+      "label": "GABA-A",
+      "transmitter": "GABA",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.016388110288484827,
+      "offset": 0.02289128303527832,
+      "rangeMin": -2.058398723602295,
+      "rangeMax": 2.1041812896728516,
+      "voxelCountNonzero": 177931,
+      "notes": "tracers=[('GABAa-bz_flumazenil_hc16_norgaard.nii', 16)] weighted-avg"
+    },
+    {
+      "id": "H3",
+      "label": "H3",
+      "transmitter": "histamine",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.021925593924334668,
+      "offset": 1.283151388168335,
+      "rangeMin": -1.501399040222168,
+      "rangeMax": 4.067701816558838,
+      "voxelCountNonzero": 341174,
+      "notes": "tracers=[('H3_cban_hc8_gallezot.nii.gz', 8)] weighted-avg"
+    },
+    {
+      "id": "M1",
+      "label": "M1 muscarinic",
+      "transmitter": "acetylcholine",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.015236038391984353,
+      "offset": 1.1055487990379333,
+      "rangeMin": -0.8294280767440796,
+      "rangeMax": 3.0405256748199463,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('M1_lsn_hc24_naganawa.nii.gz', 24)] weighted-avg"
+    },
+    {
+      "id": "mGluR5",
+      "label": "mGluR5",
+      "transmitter": "glutamate",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.011845567798989964,
+      "offset": 0.7230077087879181,
+      "rangeMin": -0.7813794016838074,
+      "rangeMax": 2.2273948192596436,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('mGluR5_abp_hc22_rosaneto.nii', 22), ('mGluR5_abp_hc28_dubois.nii', 28), ('mGluR5_abp_hc73_smart.nii', 73)] weighted-avg"
+    },
+    {
+      "id": "MOR",
+      "label": "\u03bc-opioid",
+      "transmitter": "endorphin",
+      "receptorType": "receptor",
+      "units": "z-score",
+      "scale": 0.01706942622586498,
+      "offset": 1.721356377005577,
+      "rangeMin": -0.4464607536792755,
+      "rangeMax": 3.8891735076904297,
+      "voxelCountNonzero": 902628,
+      "notes": "tracers=[('MU_carfentanil_hc204_kantonen.nii', 204)] weighted-avg"
+    },
+    {
+      "id": "NET",
+      "label": "NET",
+      "transmitter": "norepinephrine",
+      "receptorType": "transporter",
+      "units": "z-score",
+      "scale": 0.02482930036980336,
+      "offset": -0.7958358526229858,
+      "rangeMin": -3.9491569995880127,
+      "rangeMax": 2.357485294342041,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('NAT_MRB_hc77_ding.nii.gz', 77)] weighted-avg"
+    },
+    {
+      "id": "VAChT",
+      "label": "VAChT",
+      "transmitter": "acetylcholine",
+      "receptorType": "transporter",
+      "units": "z-score",
+      "scale": 0.019752538579655445,
+      "offset": 1.7515403628349304,
+      "rangeMin": -0.757032036781311,
+      "rangeMax": 4.260112762451172,
+      "voxelCountNonzero": 902629,
+      "notes": "tracers=[('VAChT_feobv_hc4_tuominen.nii', 4), ('VAChT_feobv_hc5_bedard_sum.nii', 5), ('VAChT_feobv_hc18_aghourian_sum.nii', 18)] weighted-avg"
+    }
+  ]
+}

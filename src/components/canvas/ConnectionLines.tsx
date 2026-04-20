@@ -46,15 +46,37 @@ function SignalParticle({ points, strength, color }: {
   });
 
   return (
-    <mesh ref={meshRef}>
+    <mesh ref={meshRef} renderOrder={6}>
       <sphereGeometry args={[0.06, 8, 8]} />
-      <meshBasicMaterial color={color} transparent opacity={0.95} />
+      <meshBasicMaterial
+        color={color}
+        transparent
+        opacity={0.95}
+        depthTest={false}
+        depthWrite={false}
+        toneMapped={false}
+      />
     </mesh>
   );
 }
 
+// 분해도 켜면 cortex·subcortex·region 마커가 모두 방사형으로 factor×4.0
+// 밀려나는데, 연결선 endpoint도 같은 변환을 따라가야 curve가 region에
+// 붙은 채로 벌어진다 (ProjectionPaths와 동일 공식).
+function explodedPos(
+  p: [number, number, number],
+  explodeFactor: number
+): [number, number, number] {
+  if (explodeFactor === 0) return p;
+  const [x, y, z] = p;
+  const len = Math.hypot(x, y, z);
+  if (len < 1e-6) return p;
+  const scale = 1 + (explodeFactor * 4.0) / len;
+  return [x * scale, y * scale, z * scale];
+}
+
 export function ConnectionLines() {
-  const { selectedRegion, regionActivations } = useBrainStore();
+  const { selectedRegion, regionActivations, explodeFactor } = useBrainStore();
 
   const connections = useMemo(() => {
     if (!selectedRegion) return [];
@@ -63,11 +85,14 @@ export function ConnectionLines() {
       .map((conn) => {
         const target = getRegionById(conn.targetId);
         if (!target) return null;
-        const points = createCurve(selectedRegion.position, target.position);
+        const points = createCurve(
+          explodedPos(selectedRegion.position, explodeFactor),
+          explodedPos(target.position, explodeFactor)
+        );
         return { ...conn, points, source: selectedRegion, target };
       })
       .filter(Boolean) as any[];
-  }, [selectedRegion]);
+  }, [selectedRegion, explodeFactor]);
 
   if (connections.length === 0) return null;
 
@@ -82,7 +107,10 @@ export function ConnectionLines() {
         return (
           <group key={`conn-${conn.source.id}-${conn.targetId}-${i}`}>
             {/* Connection line */}
-            <line>
+            {/* 반투명 cortex가 depth를 기록해 뒤쪽 연결선이 보이지 않는
+                문제를 depthTest=false로 우회 — 선/입자는 renderOrder로
+                cortex 다음에 항상 덮어 그린다. */}
+            <line renderOrder={5}>
               <bufferGeometry>
                 <bufferAttribute
                   attach="attributes-position"
@@ -93,6 +121,8 @@ export function ConnectionLines() {
                 color={color}
                 transparent
                 opacity={lineOpacity}
+                depthTest={false}
+                depthWrite={false}
               />
             </line>
 

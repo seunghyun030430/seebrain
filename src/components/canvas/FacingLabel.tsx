@@ -20,6 +20,8 @@ interface Props {
   color: string;
   nameEn: string;
   nameKo: string;
+  /** 약자 (e.g. HPC, PFC) — 있으면 English 바로 뒤에 `(ABBR)` 형식 삽입. */
+  abbreviation?: string;
   /** Hover/select 상태면 배경·폰트 강조 + 뒷면에서도 최소 75% 가시. */
   emphasized?: boolean;
   distanceFactor?: number;
@@ -30,6 +32,7 @@ export function FacingLabel({
   color,
   nameEn,
   nameKo,
+  abbreviation,
   emphasized = false,
   distanceFactor = 15,
 }: Props) {
@@ -81,7 +84,10 @@ export function FacingLabel({
           }}
         >
           <span style={{ fontWeight: emphasized ? 700 : 600 }}>{nameEn}</span>
-          <span style={{ opacity: 0.65, marginLeft: 5 }}>({nameKo})</span>
+          {abbreviation && (
+            <span style={{ opacity: 0.75, marginLeft: 4 }}>({abbreviation})</span>
+          )}
+          <span style={{ opacity: 0.65, marginLeft: 5 }}>{nameKo}</span>
         </div>
       </Html>
     </group>

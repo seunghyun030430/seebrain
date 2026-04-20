@@ -616,6 +616,7 @@ function SubcorticalMesh({
           color={region.color}
           nameEn={region.nameEn}
           nameKo={region.nameKo}
+          abbreviation={region.abbreviation}
           emphasized={isHovered || isSelected}
         />
       )}

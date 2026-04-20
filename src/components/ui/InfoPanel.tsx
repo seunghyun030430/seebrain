@@ -78,13 +78,16 @@ export function InfoPanel() {
           fontWeight: 600,
           marginBottom: 8,
         }}>
-          {lobeInfo.nameKo} · {lobeInfo.nameEn}
+          {lobeInfo.nameEn} · {lobeInfo.nameKo}
         </div>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#fff' }}>
-          {selectedRegion.nameKo}
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>
+          {selectedRegion.nameEn}
+          <span style={{ color: 'rgba(232,236,245,0.5)', fontSize: 17, fontWeight: 600, marginLeft: 8 }}>
+            ({selectedRegion.abbreviation})
+          </span>
         </h2>
-        <div style={{ fontSize: 13, opacity: 0.6, marginTop: 2 }}>
-          {selectedRegion.abbreviation} · {selectedRegion.nameEn}
+        <div style={{ fontSize: 14, opacity: 0.8, marginTop: 3, color: '#e0e0e0' }}>
+          {selectedRegion.nameKo}
         </div>
         {selectedRegion.hemisphere !== 'C' && (
           <span style={{

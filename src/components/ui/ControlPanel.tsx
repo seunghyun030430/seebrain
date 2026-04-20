@@ -310,9 +310,18 @@ export function ControlPanel() {
                     (e.currentTarget as HTMLDivElement).style.background = 'transparent';
                   }}
                 >
-                  <span style={{ color: C.textPrimary }}>{r.nameKo}</span>
-                  <span style={{ color: C.textMuted, fontSize: 10 }}>
-                    {r.abbreviation}
+                  <span
+                    style={{
+                      color: C.textPrimary,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      marginRight: 8,
+                    }}
+                  >
+                    {r.nameEn}{' '}
+                    <span style={{ color: C.textMuted }}>({r.abbreviation})</span>{' '}
+                    <span style={{ color: C.textSecondary }}>{r.nameKo}</span>
                   </span>
                 </div>
               ))}
@@ -813,8 +822,19 @@ function LobeRow({
           flexShrink: 0,
         }}
       />
-      <span style={{ fontSize: 12.5, flex: 1, color: C.textPrimary }}>
-        {info.nameKo}
+      <span
+        style={{
+          fontSize: 12.5,
+          flex: 1,
+          color: C.textPrimary,
+          display: 'flex',
+          gap: 6,
+          alignItems: 'baseline',
+          overflow: 'hidden',
+        }}
+      >
+        <span>{info.nameEn}</span>
+        <span style={{ color: C.textSecondary, fontSize: 11.5 }}>{info.nameKo}</span>
       </span>
       <span style={{ fontSize: 10.5, color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>
         {count}

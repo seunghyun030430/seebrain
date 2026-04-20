@@ -171,8 +171,21 @@ function TransmitterRow({
           flexShrink: 0,
         }}
       />
-      <span style={{ fontSize: 11, flex: 1, color: active ? '#fff' : '#ddd' }}>
-        {nt.nameKo}
+      <span
+        style={{
+          fontSize: 11,
+          flex: 1,
+          color: active ? '#fff' : '#ddd',
+          display: 'flex',
+          gap: 5,
+          alignItems: 'baseline',
+          overflow: 'hidden',
+          whiteSpace: 'nowrap',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        <span style={{ fontWeight: 600 }}>{nt.nameEn}</span>
+        <span style={{ opacity: 0.7, fontSize: 10.5 }}>{nt.nameKo}</span>
       </span>
       <span
         style={{
@@ -209,9 +222,9 @@ function ActiveSummary({ nt, count }: { nt: Neurotransmitter; count: number }) {
         }}
       >
         <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
-          {nt.nameKo}
+          {nt.nameEn}
         </span>
-        <span style={{ fontSize: 10, opacity: 0.55 }}>{nt.nameEn}</span>
+        <span style={{ fontSize: 11, opacity: 0.65, color: '#ddd' }}>{nt.nameKo}</span>
       </div>
       <div
         style={{

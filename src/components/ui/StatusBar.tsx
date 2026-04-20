@@ -96,13 +96,16 @@ export function StatusBar() {
                   color: C.textPrimary,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  maxWidth: 220,
+                  maxWidth: 260,
                 }}
               >
-                {previewed.nameKo}
-              </span>
-              <span style={{ color: C.textMuted }}>
-                {previewed.nameEn} · {previewed.abbreviation}
+                {previewed.nameEn}
+                <span style={{ color: C.textSecondary, fontWeight: 500, marginLeft: 4 }}>
+                  ({previewed.abbreviation})
+                </span>
+                <span style={{ color: C.textSecondary, fontWeight: 500, marginLeft: 6 }}>
+                  {previewed.nameKo}
+                </span>
               </span>
               {!selected && (
                 <span
@@ -118,8 +121,10 @@ export function StatusBar() {
             </span>
             <Sep />
             <Chip
-              label="엽"
-              value={`${LOBE_INFO[previewed.lobe]?.nameKo ?? previewed.lobe}`}
+              label="Lobe"
+              value={`${LOBE_INFO[previewed.lobe]?.nameEn ?? previewed.lobe} ${
+                LOBE_INFO[previewed.lobe]?.nameKo ?? ''
+              }`.trim()}
             />
             <Chip
               label="MNI"
@@ -129,17 +134,17 @@ export function StatusBar() {
               mono
             />
             <Chip
-              label="반구"
+              label="Hemi"
               value={
                 previewed.hemisphere === 'L'
-                  ? '좌'
+                  ? 'L 좌'
                   : previewed.hemisphere === 'R'
-                  ? '우'
-                  : '정중'
+                  ? 'R 우'
+                  : 'C 정중'
               }
             />
             <Chip
-              label="활성"
+              label="Activity"
               value={`${(activity * 100).toFixed(0)}%`}
               mono
             />
@@ -151,16 +156,19 @@ export function StatusBar() {
               />
             )}
             <Chip
-              label="연결"
+              label="Conn"
               value={`${previewed.connections.length}`}
               mono
             />
             {previewed.neurotransmitters.length > 0 && (
               <Chip
-                label="전달"
+                label="NT"
                 value={previewed.neurotransmitters
                   .slice(0, 3)
-                  .map((id) => getTransmitterById(id)?.nameKo ?? id)
+                  .map((id) => {
+                    const t = getTransmitterById(id);
+                    return t ? `${t.nameEn} ${t.nameKo}` : id;
+                  })
                   .join(' · ')}
               />
             )}

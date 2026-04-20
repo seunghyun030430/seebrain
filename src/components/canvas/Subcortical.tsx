@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BRAIN_REGIONS, type Lobe } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
+import { getReceptorTexture, type ReceptorVoxelTexture } from '../../utils/pet-voxels';
 
 type BrainGLTF = GLTF & { scene: THREE.Group };
 
@@ -76,6 +77,8 @@ export function Subcortical() {
     highlightedTransmitter,
     activeReceptor,
     receptorData,
+    receptorMode,
+    petVoxels,
   } = useBrainStore();
 
   // regionId → Hansen subcortex row index. Rebuilt when receptorData arrives.
@@ -146,6 +149,10 @@ export function Subcortical() {
   // per-receptor min/max range from pet_receptors.json so each receptor
   // normalises independently (raw PET units vary wildly across tracers).
   const heatmapColorByIndex = useMemo(() => {
+    // Voxel mode owns coloring per-fragment in the shader; producing a
+    // per-piece parcel colour here would conflict (the shader would mix
+    // viridis on top of viridis = no visible change).
+    if (receptorMode === 'voxel') return null;
     if (!activeReceptor || !receptorData) return null;
     const values = receptorData.subcortex.values[activeReceptor];
     const range = receptorData.subcortex.ranges[activeReceptor];
@@ -161,7 +168,24 @@ export function Subcortical() {
       colors.set(i, viridisColor(t));
     });
     return colors;
-  }, [activeReceptor, receptorData, pieces, subcortexRowByRegionId]);
+  }, [receptorMode, activeReceptor, receptorData, pieces, subcortexRowByRegionId]);
+
+  // Phase 3 (voxel): per-receptor 3D texture for continuous in-mesh sampling.
+  // Only allocated when receptorMode === 'voxel'. Reused across subcortical
+  // pieces that have Hansen coverage (the cerebellum primitives are grayed
+  // out separately via SubcorticalMesh's `noPetData` flag).
+  const voxelTexEntry = useMemo(() => {
+    if (receptorMode !== 'voxel') return null;
+    if (!activeReceptor || !petVoxels) return null;
+    return getReceptorTexture(petVoxels, activeReceptor);
+  }, [receptorMode, activeReceptor, petVoxels]);
+
+  // Free texture when receptor or mode changes (effect cleanup).
+  useEffect(() => {
+    return () => {
+      if (voxelTexEntry) voxelTexEntry.texture.dispose();
+    };
+  }, [voxelTexEntry]);
 
   return (
     <group>
@@ -178,6 +202,13 @@ export function Subcortical() {
           region?.neurotransmitters.includes(highlightedTransmitter)
         );
         const heatColor = heatmapColorByIndex?.get(i) ?? null;
+        // Pieces without Hansen subcortex coverage (cerebellum L/R) are grayed
+        // out when any PET overlay is active, so the user reads "no data
+        // here" instead of "low density". The flag is generic — it applies
+        // to any future primitive that has no Hansen mapping.
+        const noPetData =
+          activeReceptor !== null && p.regionId !== null &&
+          !subcortexRowByRegionId.has(p.regionId);
 
         return (
           <SubcorticalMesh
@@ -190,6 +221,8 @@ export function Subcortical() {
               !activeReceptor && highlightedTransmitter !== null
             }
             heatmapColor={heatColor}
+            voxelTex={receptorMode === 'voxel' ? voxelTexEntry : null}
+            noPetData={noPetData}
             visibleLobes={visibleLobes}
             transparencyMode={transparencyMode}
             regionActivations={regionActivations}
@@ -229,8 +262,14 @@ interface MeshProps {
   /** Some transmitter overlay is active (used to dim non-matching regions). */
   anyTransmitterHighlighted: boolean;
   /** Viridis colour for this structure if a PET receptor is active. null
-   *  means fall back to the anatomical `piece.color`. */
+   *  means fall back to the anatomical `piece.color`. Used in parcel mode. */
   heatmapColor: THREE.Color | null;
+  /** Voxel-mode 3D texture entry (shared across pieces). null means voxel
+   *  mode inactive — use heatmapColor / piece.color instead. */
+  voxelTex: ReceptorVoxelTexture | null;
+  /** PET overlay is active but this piece has no Hansen coverage (e.g.
+   *  cerebellum). Force a neutral gray so the absence is visible. */
+  noPetData: boolean;
   visibleLobes: Set<string>;
   transparencyMode: boolean;
   regionActivations: Map<string, number>;
@@ -245,6 +284,8 @@ function SubcorticalMesh({
   usesTransmitter,
   anyTransmitterHighlighted,
   heatmapColor,
+  voxelTex,
+  noPetData,
   visibleLobes,
   transparencyMode,
   regionActivations,
@@ -316,12 +357,160 @@ function SubcorticalMesh({
     mat.transparent = mat.opacity < 0.99;
   });
 
+  // Build the material imperatively once per geometry so we can attach a
+  // sampler3D uniform for voxel-mode PET sampling. The material instance is
+  // stable across receptor / mode changes — color & emissive are mutated
+  // through `useEffect` below to avoid GPU program churn (Three.js would
+  // otherwise rebuild the shader every receptor toggle).
+  const material = useMemo(() => {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: piece.color,
+      emissive: piece.color,
+      emissiveIntensity: 0.12,
+      roughness: 0.55,
+      metalness: 0.02,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.55,
+      transparent: false,
+      opacity: 1.0,
+      // Triangle winding is fixed at build time (extract-subcortical.py
+      // swaps face indices so Three.js sees CCW outward-facing tris), so
+      // FrontSide culling works correctly.
+      side: THREE.FrontSide,
+    });
+
+    mat.userData.uVoxelTex = { value: null as THREE.Data3DTexture | null };
+    mat.userData.uVoxelScale = { value: 1.0 };
+    mat.userData.uVoxelOffset = { value: 0.0 };
+    mat.userData.uVoxelMin = { value: -1.0 };
+    mat.userData.uVoxelMax = { value: 1.0 };
+    mat.userData.uVoxelActive = { value: 0 };
+    mat.userData.uNoPetData = { value: 0 };
+
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uVoxelTex = mat.userData.uVoxelTex;
+      shader.uniforms.uVoxelScale = mat.userData.uVoxelScale;
+      shader.uniforms.uVoxelOffset = mat.userData.uVoxelOffset;
+      shader.uniforms.uVoxelMin = mat.userData.uVoxelMin;
+      shader.uniforms.uVoxelMax = mat.userData.uVoxelMax;
+      shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
+      shader.uniforms.uNoPetData = mat.userData.uNoPetData;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           varying vec3 vMni;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           // SeeBrain stores positions in mm/10 (MNI direct convention) — un-
+           // scale here to feed the Hansen volume's affine in mm.
+           vMni = position * 10.0;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           uniform sampler3D uVoxelTex;
+           uniform float uVoxelScale;
+           uniform float uVoxelOffset;
+           uniform float uVoxelMin;
+           uniform float uVoxelMax;
+           uniform float uVoxelActive;
+           uniform float uNoPetData;
+           varying vec3 vMni;
+
+           vec3 viridis(float t) {
+             const vec3 c0 = vec3(0.267, 0.005, 0.329);
+             const vec3 c1 = vec3(0.129, 0.567, 0.551);
+             const vec3 c2 = vec3(0.993, 0.906, 0.144);
+             return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+
+           // FSL/SPM canonical 2mm MNI152 affine inverse (matches BrainCortex).
+           vec3 mniToVoxelUVW(vec3 mni) {
+             vec3 ijk = vec3(
+               (90.0  - mni.x) * 0.5,
+               (mni.y + 126.0) * 0.5,
+               (mni.z + 72.0)  * 0.5
+             );
+             return (ijk + 0.5) / vec3(91.0, 109.0, 91.0);
+           }`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           if (uNoPetData > 0.5) {
+             // PET overlay active but this piece has no Hansen coverage:
+             // neutral gray so the user reads "data missing" not "low".
+             diffuseColor.rgb = vec3(0.32, 0.32, 0.34);
+           } else if (uVoxelActive > 0.5) {
+             vec3 uvw = mniToVoxelUVW(vMni);
+             vec3 inGrid = step(vec3(0.0), uvw) * step(uvw, vec3(1.0));
+             float inside = inGrid.x * inGrid.y * inGrid.z;
+             float u8 = texture(uVoxelTex, uvw).r * 255.0;
+             float zscore = u8 * uVoxelScale + uVoxelOffset;
+             float range = max(uVoxelMax - uVoxelMin, 1e-5);
+             float t = clamp((zscore - uVoxelMin) / range, 0.0, 1.0);
+             vec3 mapped = viridis(t);
+             diffuseColor.rgb = mix(diffuseColor.rgb, mapped, inside * 0.92);
+           }`
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+           // Suppress the per-piece emissive glow when PET is providing the
+           // colour signal — otherwise the anatomical-color emissive washes
+           // out the viridis. Keep a faint base so the highlight pulse below
+           // (driven by emissiveIntensity) still reads.
+           if (uNoPetData > 0.5 || uVoxelActive > 0.5) {
+             totalEmissiveRadiance = vec3(0.04);
+           }`
+        );
+    };
+
+    return mat;
+  }, [piece.color]);
+
+  // Diffuse base when in parcel mode swaps to the heatmap viridis colour;
+  // voxel/noPetData modes have the shader paint diffuse so the JS color is
+  // a neutral fallback only used outside the volume.
+  useEffect(() => {
+    if (heatmapColor) {
+      material.color.copy(heatmapColor);
+      material.emissive.copy(heatmapColor);
+    } else {
+      material.color.copy(piece.color);
+      material.emissive.copy(piece.color);
+    }
+  }, [heatmapColor, piece.color, material]);
+
+  // Sync per-piece voxel uniforms when shared texture or noPetData flips.
+  useEffect(() => {
+    const u = material.userData;
+    u.uNoPetData.value = noPetData ? 1 : 0;
+    if (voxelTex) {
+      u.uVoxelTex.value = voxelTex.texture;
+      u.uVoxelScale.value = voxelTex.scale;
+      u.uVoxelOffset.value = voxelTex.offset;
+      u.uVoxelMin.value = voxelTex.zscoreMin;
+      u.uVoxelMax.value = voxelTex.zscoreMax;
+      u.uVoxelActive.value = noPetData ? 0 : 1;
+    } else {
+      u.uVoxelActive.value = 0;
+    }
+  }, [voxelTex, noPetData, material]);
+
   if (!isVisible) return null;
 
   return (
     <mesh
       ref={meshRef}
       geometry={piece.geometry}
+      material={material}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();
@@ -335,25 +524,6 @@ function SubcorticalMesh({
         onHover(false);
         document.body.style.cursor = 'auto';
       }}
-    >
-      <meshPhysicalMaterial
-        // When a PET receptor is active, swap the structure's anatomical
-        // colour for the Viridis-mapped density. Emissive stays tied to the
-        // heatmap colour so the glow doesn't clash with the surface.
-        color={heatmapColor ?? piece.color}
-        emissive={heatmapColor ?? piece.color}
-        emissiveIntensity={0.12}
-        roughness={0.55}
-        metalness={0.02}
-        clearcoat={0.25}
-        clearcoatRoughness={0.55}
-        transparent={opacity < 0.99}
-        opacity={opacity}
-        // Triangle winding is fixed at build time (extract-subcortical.py
-        // swaps face indices so Three.js sees CCW outward-facing tris), so
-        // FrontSide culling works correctly.
-        side={THREE.FrontSide}
-      />
-    </mesh>
+    />
   );
 }

@@ -10,6 +10,10 @@
 
 ## Entities (실제 객체)
 
+`entities/`는 세 서브폴더로 분류한다. 각 폴더 README가 포함 범위·승격 규칙을 정의한다.
+
+### [[entities/anatomy/README|anatomy]] — 뇌 구조·template·parcellation
+
 | 페이지 | 한줄 요약 |
 |---|---|
 | [[fsaverage6]] | FreeSurfer 표준 피질 템플릿. 40,962 verts/반구. 우리 cortex mesh 출처 |
@@ -17,18 +21,23 @@
 | [[icbm152-brainstorm|ICBM152 / Brainstorm ASEG]] | Brainstorm이 배포하는 MNI ICBM152_2023b 템플릿 + 피질하 테셀레이션 |
 | [[fsaverage-family|fsaverage Family]] | fsaverage3~7, 해상도별 용도 비교 |
 
-PET / receptor density 데이터셋:
+### [[entities/neuroscience/README|neuroscience]] — 분자·세포·시스템 생리
+
+분자 분포 지도 / PET 데이터셋:
 
 | 페이지 | 한줄 요약 |
 |---|---|
-| [[hansen-2022-pet-atlas|Hansen 2022 PET Atlas]] | 현 SeeBrain PET overlay 1차 데이터. 19 receptor × N≈1200 통합 |
-| [[sv2a-atlas-tuncel-2024|SV2A Atlas (Tuncel 2024)]] | 시냅스 밀도, HRRT 1.22mm voxel, **cerebellum 포함 + pmol/mL 절대 정량** |
-| [[neuromaps-toolbox|neuromaps]] | PET 데이터 통합 허브. 25+ 맵, 좌표계 변환 자동화 |
+| [[hansen-2022-pet-atlas|Hansen 2022 PET Atlas]] | 9개 신경전달물질계 × 19 receptor/transporter, N≈1200 통합 |
+| [[sv2a-atlas-tuncel-2024|SV2A Atlas (Tuncel 2024)]] | 시냅스 밀도, HRRT 1.22mm voxel, cerebellum 포함 + pmol/mL 절대 정량 |
+| [[neuromaps-toolbox|neuromaps]] | 뇌 영상 지도 통합 허브. 25+ 맵, 좌표계 변환 자동화 |
 | [[julich-brain-atlas|Jülich Brain Atlas]] | Cytoarchitecture + autoradiography. PET과 별 modality, EBRAINS |
-| [[openneuropet|OpenNeuroPET]] | BIDS-PET 표준·raw PET 데이터 호스팅. Hansen·Tuncel의 상류 |
+| [[openneuropet|OpenNeuroPET]] | BIDS-PET 표준·raw PET 데이터 호스팅 |
 
-신경전달물질/neuromodulator 개별 entity 40개는 [[neurotransmitter-canon-40]]에서 허브처럼 묶어 관리한다.
-수용체 패밀리는 [[receptor-family-canon]], 뉴런 타입은 [[neuron-type-canon]]에서 허브처럼 관리한다.
+신경전달물질/neuromodulator 개별 entity 40여 개는 [[neurotransmitter-canon-40]]에서, 수용체 패밀리는 [[receptor-family-canon]], 뉴런 타입은 [[neuron-type-canon]]에서 허브처럼 묶어 관리한다.
+
+### [[entities/pathology/README|pathology]] — 질환·약리·병적 상태
+
+현재 비어 있음. 뇌 질환·약물·병리 바이오마커 entity 축적 대기. 관련 synthesis로 [[adhd-pharmacology|ADHD Pharmacology]] 등 존재.
 
 ## Concepts (포맷·좌표계·알고리즘)
 
@@ -72,6 +81,7 @@ PET / receptor density 데이터셋:
 | [[neurotransmitter-canon-40|주요 신경전달물질 40]] | SeeBrain용 canonical 40개 transmitter/modulator와 atlas 적용 등급 정리 |
 | [[receptor-family-canon|주요 수용체 패밀리]] | 반복적으로 쓰는 receptor family를 family 단위 entity와 함께 정리 |
 | [[neuron-type-canon|주요 뉴런 타입]] | SeeBrain 설명에 자주 등장하는 neuron type / peptide neuron 허브 |
+| [[adhd-pharmacology|ADHD Pharmacology]] | ADHD 약물(stimulant·atomoxetine·guanfacine)의 transporter/수용체 타깃과 PFC-striatum catecholamine 회로 |
 
 생성 규칙은 [[README]] (`wiki/syntheses/README.md`).
 

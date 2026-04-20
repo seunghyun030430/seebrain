@@ -2,6 +2,24 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-04-20] refactor | entities/ 하위를 anatomy·neuroscience·pathology로 3분류
+
+**발단**: 사용자 요청 — "해부학/병리학/신경과학 으로 폴더 나눠서 md 정리해". entity 수가 100개를 넘으면서 `entities/` 한 폴더에 receptor·transmitter·neuron·atlas·template·PET 데이터셋이 뒤섞여 탐색성이 떨어짐.
+
+**수행**:
+1. `entities/` 아래에 `anatomy/`·`neuroscience/`·`pathology/` 서브폴더 생성, 각자 `README.md` (type: folder-readme) 작성
+2. 4개 해부학적 entity → `anatomy/` ([[desikan-killiany-atlas]], [[fsaverage6]], [[fsaverage-family]], [[icbm152-brainstorm]])
+3. 98개 분자·세포·시스템 entity + 5개 PET 데이터셋 → `neuroscience/`
+4. `pathology/`는 현재 placeholder — 질환·약리 entity가 축적되면 이동
+5. [[index]] Entities 섹션을 3분류 헤더로 재편, 각 폴더 README로 직접 링크
+6. Wikilink `[[basename]]`는 폴더 건너 resolve되므로 모든 내부 링크 무손상
+
+**결과**:
+- `entities/anatomy/` 4 pages + README
+- `entities/neuroscience/` 98 pages + README
+- `entities/pathology/` README only
+- 외부 markdown path 참조 없음(`entities/foo.md` 절대 경로 grep 결과 0) → 링크 깨짐 없음
+
 ## [2026-04-20] ingest | PET 데이터셋 5종 entity 페이지화
 
 **발단**: 사용자 요청 — "pet-landscape-2024-2026 문서를 소화해서 각 데이터셋에 대한 원천 지식을 문서로 정리하자". [[pet-landscape-2024-2026]] synthesis가 다루는 dataset·hub·표준을 first-class entity로 승격.

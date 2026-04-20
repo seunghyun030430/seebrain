@@ -62,7 +62,8 @@ wiki/                      LLM-maintained 지식 베이스 — 의사결정·포
 
 ## 문서
 
-- [AGENTS.md](AGENTS.md) — 프로젝트 철학 & LLM 에이전트 가이드 (CLAUDE.md와 동일)
+- [AGENTS.md](AGENTS.md) — LLM 에이전트 작업 가이드 (CLAUDE.md 심볼릭 링크). Quick commands·아키텍처 맵·gotcha·boundaries
+- [ROADMAP.md](ROADMAP.md) — 완료/단기/중기/장기 로드맵
 - [wiki/](wiki/) — 엔티티·포맷·파이프라인·의사결정 지식 베이스
   - [wiki/index.md](wiki/index.md)부터 읽기 시작
   - [wiki/overview.md](wiki/overview.md) — 현 시스템 상태 synthesis

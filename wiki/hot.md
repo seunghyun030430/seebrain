@@ -1,6 +1,6 @@
 ---
 type: hot
-updated: 2026-04-17
+updated: 2026-04-20
 ---
 
 # Hot — Rolling Session Cache
@@ -9,7 +9,12 @@ updated: 2026-04-17
 
 ## 현재 초점
 
-[[overview|해부학 파이프라인]] 완성 직후. 사용자는 SeeBrain을 "토이 프로젝트 → 전문 뇌 시각화 툴"로 끌어올리는 과정에 있음. 1차 마일스톤(진짜 해부학 메쉬)은 완료, 현재는 지식 체계화(wiki 구축)에 집중 중.
+[[overview|해부학 파이프라인]] 완성 + wiki 운영 안정화 단계. 직전 세션(2026-04-20)에서 **루트 문서 체계 전면 개편**:
+- `AGENTS.md` 전면 재작성 (옛 procedural toy 시절 내용 → 현 fsaverage6+DK picking+Meshopt 상태 반영, 138줄). 옛 축 변환 룰(`pos.setXYZ(x, z, -y)`) 제거 — D002 위반이었음
+- `ROADMAP.md` 신규 (완료/단기/중기/장기 4단)
+- `agents-md-handbook.md` 신규 — AGENTS.md 작성·유지 원칙 일반화 (다른 프로젝트 복사 가능)
+- `README.md` 마이크로 패치 (handbook + ROADMAP 링크)
+- `llm-wiki-v2.md` 신규 — wiki 시스템 v2 방향성(lifecycle·typed graph·자동화) 참고 문서
 
 ## 최근 결정
 
@@ -27,6 +32,7 @@ updated: 2026-04-17
 2. 역방향 — ControlPanel 검색으로 region 선택 시 cortex도 하이라이트 (`DK_TO_REAL` 확장으로 역방향 테이블 재료는 충분)
 3. Cortex LOD (모바일용 fsaverage5 swap)
 4. Connection 렌더 데이터를 DK 영역 기반으로 재구축
+5. wiki/ 안에 옛 "65 region procedural" 흔적 stale 검사 (`/wiki-lint`로) — AGENTS.md만 갱신했고 wiki는 미점검
 
 ## 현재 파일 구조 (자주 건드리는 것)
 
@@ -45,6 +51,7 @@ updated: 2026-04-17
 
 ## 다음 세션 시작 시 추천 질문
 
-- "압축 지금 적용할까?"
-- "cortex picking 구현할까?"
+- "Position quantize 적용할까?" (브리핑 후보 1순위)
+- "wiki-lint 돌려서 stale 정리할까?"
+- "검색 → cortex 역방향 하이라이트 만들까?"
 - "새 source 있어 — inbox에 넣었어"

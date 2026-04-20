@@ -19,6 +19,7 @@ export function BrainRegionMesh({ region }: Props) {
     hoveredRegion, visibleLobes, transparencyMode,
     regionActivations, showLabels, enterMesoView,
     highlightedTransmitter,
+    explodeFactor,
   } = useBrainStore();
 
   const isSelected = selectedRegion?.id === region.id;
@@ -41,6 +42,18 @@ export function BrainRegionMesh({ region }: Props) {
   }, [region.id]);
 
   const geometry = useMemo(() => createRegionPatch(region.position, region.size, seed), [region.position, region.size, seed]);
+
+  // Exploded-view offset — push the procedural blob outward along its own
+  // position vector so it separates from the rest of the brain at the same
+  // scale as cortex/subcortex (matches the 4.0 factor used there).
+  const displayPos = useMemo(() => {
+    if (explodeFactor === 0) return region.position;
+    const [x, y, z] = region.position;
+    const len = Math.hypot(x, y, z);
+    if (len < 1e-6) return region.position;
+    const scale = 1 + (explodeFactor * 4.0) / len;
+    return [x * scale, y * scale, z * scale] as [number, number, number];
+  }, [region.position, explodeFactor]);
 
   useFrame((state) => {
     if (!meshRef.current) return;
@@ -124,7 +137,7 @@ export function BrainRegionMesh({ region }: Props) {
   if (!shouldRender) return null;
 
   return (
-    <group position={region.position}>
+    <group position={displayPos}>
       <mesh
         ref={meshRef}
         geometry={geometry}

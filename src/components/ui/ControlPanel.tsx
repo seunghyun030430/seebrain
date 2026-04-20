@@ -4,7 +4,6 @@ import { LOBE_INFO, BRAIN_REGIONS } from '../../data/brain-regions';
 import type { Lobe } from '../../data/brain-regions';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { NeurotransmitterPanel } from './NeurotransmitterPanel';
-import { ReceptorPanel } from './ReceptorPanel';
 import { OverlayPanel } from './OverlayPanel';
 
 /**
@@ -364,10 +363,6 @@ export function ControlPanel() {
       {/* PET overlay — multi-modality (Hansen receptor PET, malen-D2,
           Tuncel SV2A, future tau / neuroinflammation). */}
       <OverlayPanel />
-
-      {/* Legacy parcel-mode receptor panel (DK 34, Hansen-only). Kept for
-          comparison while the overlay system stabilizes. */}
-      <ReceptorPanel />
 
       {/* Scenarios */}
       <div style={sectionStyle}>

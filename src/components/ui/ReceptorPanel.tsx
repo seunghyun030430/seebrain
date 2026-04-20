@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useBrainStore, type ReceptorData } from '../../stores/brain-store';
 import { getTransmitterById, TRANSMITTER_CLASS_COLOR } from '../../data/neurotransmitters';
+import { loadPetVoxels } from '../../utils/pet-voxels';
 
 /**
  * PET receptor density panel — Tier B.
@@ -16,8 +17,12 @@ export function ReceptorPanel() {
   const setReceptorData = useBrainStore((s) => s.setReceptorData);
   const activeReceptor = useBrainStore((s) => s.activeReceptor);
   const setActiveReceptor = useBrainStore((s) => s.setActiveReceptor);
+  const petVoxels = useBrainStore((s) => s.petVoxels);
+  const setPetVoxels = useBrainStore((s) => s.setPetVoxels);
+  const receptorMode = useBrainStore((s) => s.receptorMode);
+  const setReceptorMode = useBrainStore((s) => s.setReceptorMode);
 
-  // Lazy-load the receptor data once per session.
+  // Lazy-load the parcel data once per session.
   useEffect(() => {
     if (receptorData) return;
     fetch('/data/pet_receptors.json')
@@ -27,6 +32,20 @@ export function ReceptorPanel() {
         // Silent fail — the UI below will show "데이터 로딩 실패" state.
       });
   }, [receptorData, setReceptorData]);
+
+  // Lazy-load the voxel-level Hansen volume on first switch to voxel mode.
+  // Costs ~5 MB gzipped one-time, so we don't pay it for users who never
+  // open the receptor panel or only use parcel mode.
+  useEffect(() => {
+    if (receptorMode !== 'voxel') return;
+    if (petVoxels) return;
+    loadPetVoxels()
+      .then(setPetVoxels)
+      .catch(() => {
+        // Silent fail — voxel mode will look the same as parcel mode but
+        // the cortex will fall back to baseCol since uVoxelActive stays 0.
+      });
+  }, [receptorMode, petVoxels, setPetVoxels]);
 
   // Group receptors by transmitter for a scannable layout.
   const grouped = useMemo(() => {
@@ -78,9 +97,52 @@ export function ReceptorPanel() {
           lineHeight: 1.4,
         }}
       >
-        Hansen et al. 2022 (N≈1,200). 선택 시 피질 34 parcel의 z-scored PET
-        density가 Viridis colormap으로 표시됩니다.
+        Hansen et al. 2022 (N≈1,200). 선택 시 피질에 z-scored PET density가
+        Viridis colormap으로 표시됩니다.
       </div>
+
+      {/* Mode toggle — parcel (DK 34 평균) vs voxel (2mm continuous). Voxel
+          이 더 세밀하지만 첫 활성 시 ~5 MB 다운로드. */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 4,
+          marginBottom: 8,
+          padding: 2,
+          background: 'rgba(255,255,255,0.04)',
+          borderRadius: 6,
+        }}
+      >
+        {(['parcel', 'voxel'] as const).map((m) => {
+          const active = receptorMode === m;
+          const label = m === 'parcel' ? 'parcel (DK 34)' : 'voxel (2 mm)';
+          const loading = m === 'voxel' && active && !petVoxels;
+          return (
+            <button
+              key={m}
+              onClick={() => setReceptorMode(m)}
+              style={{
+                flex: 1,
+                padding: '4px 6px',
+                fontSize: 10,
+                borderRadius: 4,
+                border: 'none',
+                background: active ? 'rgba(120, 180, 255, 0.18)' : 'transparent',
+                color: active ? '#fff' : '#888',
+                cursor: 'pointer',
+                fontWeight: active ? 600 : 400,
+              }}
+            >
+              {label}{loading && ' …'}
+            </button>
+          );
+        })}
+      </div>
+      {receptorMode === 'voxel' && (
+        <div style={{ fontSize: 9, opacity: 0.55, marginBottom: 8, lineHeight: 1.4 }}>
+          소뇌는 PET reference 영역이라 Hansen 2022에 데이터 없음 — 회색 처리.
+        </div>
+      )}
 
       {!receptorData && (
         <div style={{ fontSize: 11, opacity: 0.5 }}>로딩 중…</div>

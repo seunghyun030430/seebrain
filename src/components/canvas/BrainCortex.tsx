@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useBrainStore } from '../../stores/brain-store';
 import { resolveDkPick, isDkSynthesizedId, getDkIdForRegion } from '../../data/dk-to-region';
+import { getReceptorTexture } from '../../utils/pet-voxels';
 
 type BrainGLTF = GLTF & {
   nodes: Record<string, THREE.Mesh>;
@@ -57,6 +58,8 @@ export function BrainCortex({
   const selectedRegion = useBrainStore((s) => s.selectedRegion);
   const activeReceptor = useBrainStore((s) => s.activeReceptor);
   const receptorData = useBrainStore((s) => s.receptorData);
+  const petVoxels = useBrainStore((s) => s.petVoxels);
+  const receptorMode = useBrainStore((s) => s.receptorMode);
 
   // Pial material — tissue tones + DK region color painted per-vertex,
   // modulated by sulcal depth so gyri read brighter than sulci. Region
@@ -86,6 +89,16 @@ export function BrainCortex({
     mat.userData.uHeatmapMin = { value: 0 };
     mat.userData.uHeatmapMax = { value: 1 };
     mat.userData.uHeatmapActive = { value: 0 };
+    // Voxel-mode (Phase 2/3 of /more-3d-detail roadmap). When uVoxelActive=1
+    // the shader samples the bound 3D texture at each vertex's MNI mm
+    // position and dequantizes to a z-score. Falls back to parcel-mode when
+    // uVoxelActive=0 — the two modes are mutually exclusive at runtime.
+    mat.userData.uVoxelTex = { value: null as THREE.Data3DTexture | null };
+    mat.userData.uVoxelScale = { value: 1.0 };
+    mat.userData.uVoxelOffset = { value: 0.0 };
+    mat.userData.uVoxelMin = { value: -1.0 };
+    mat.userData.uVoxelMax = { value: 1.0 };
+    mat.userData.uVoxelActive = { value: 0 };
 
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uAtlasBlend = mat.userData.uAtlasBlend;
@@ -96,6 +109,12 @@ export function BrainCortex({
       shader.uniforms.uHeatmapMin = mat.userData.uHeatmapMin;
       shader.uniforms.uHeatmapMax = mat.userData.uHeatmapMax;
       shader.uniforms.uHeatmapActive = mat.userData.uHeatmapActive;
+      shader.uniforms.uVoxelTex = mat.userData.uVoxelTex;
+      shader.uniforms.uVoxelScale = mat.userData.uVoxelScale;
+      shader.uniforms.uVoxelOffset = mat.userData.uVoxelOffset;
+      shader.uniforms.uVoxelMin = mat.userData.uVoxelMin;
+      shader.uniforms.uVoxelMax = mat.userData.uVoxelMax;
+      shader.uniforms.uVoxelActive = mat.userData.uVoxelActive;
 
       // COLOR_0.rgb carries the DK atlas color, COLOR_0.a carries
       // normalized sulcal depth. _REGION is a custom per-vertex float
@@ -111,7 +130,8 @@ export function BrainCortex({
            varying vec3 vRegionColor;
            varying float vSulc;
            varying float vRegionIdx;
-           varying float vIsRight;`
+           varying float vIsRight;
+           varying vec3 vMni;`
         )
         .replace(
           '#include <color_vertex>',
@@ -120,7 +140,11 @@ export function BrainCortex({
            vRegionIdx = _region;
            // Hemisphere flag: MNI +X = right, so a positive x-coordinate
            // identifies the right-hemisphere primitive.
-           vIsRight = step(0.0001, position.x);`
+           vIsRight = step(0.0001, position.x);
+           // Pass MNI mm position to the fragment shader. SeeBrain stores
+           // positions in mm/10 (MNI direct convention) — multiply back here
+           // so the fragment can index the Hansen voxel volume directly.
+           vMni = position * 10.0;`
         );
 
       shader.fragmentShader = shader.fragmentShader
@@ -135,10 +159,17 @@ export function BrainCortex({
            uniform float uHeatmapMin;
            uniform float uHeatmapMax;
            uniform float uHeatmapActive;
+           uniform sampler3D uVoxelTex;
+           uniform float uVoxelScale;
+           uniform float uVoxelOffset;
+           uniform float uVoxelMin;
+           uniform float uVoxelMax;
+           uniform float uVoxelActive;
            varying vec3 vRegionColor;
            varying float vSulc;
            varying float vRegionIdx;
            varying float vIsRight;
+           varying vec3 vMni;
 
            // Viridis colormap approximation — perceptually uniform, colour-blind
            // friendly. t in [0,1].
@@ -147,6 +178,19 @@ export function BrainCortex({
              const vec3 c1 = vec3(0.129, 0.567, 0.551);
              const vec3 c2 = vec3(0.993, 0.906, 0.144);
              return t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, (t - 0.5) * 2.0);
+           }
+
+           // MNI152 2mm voxel index from MNI mm. Inverse of the FSL/SPM
+           // canonical affine [[-2,0,0,90],[0,2,0,-126],[0,0,2,-72],[0,0,0,1]]:
+           //   i = (90 - mni_x) / 2,  j = (mni_y + 126) / 2,  k = (mni_z + 72) / 2
+           // Then normalize to [0,1] using grid 91×109×91 with +0.5 voxel-centre.
+           vec3 mniToVoxelUVW(vec3 mni) {
+             vec3 ijk = vec3(
+               (90.0  - mni.x) * 0.5,
+               (mni.y + 126.0) * 0.5,
+               (mni.z + 72.0)  * 0.5
+             );
+             return (ijk + 0.5) / vec3(91.0, 109.0, 91.0);
            }`
         )
         .replace(
@@ -168,7 +212,22 @@ export function BrainCortex({
            else                     cIdx = idx - 2;          // 5..35 → 3..33
 
            vec3 heatCol = baseCol;
-           if (uHeatmapActive > 0.5 && cIdx >= 0 && cIdx < 34) {
+           if (uVoxelActive > 0.5) {
+             // Voxel mode: sample the 3D Hansen volume at this vertex's MNI
+             // position. GL returns the byte normalized to [0,1]; multiply by
+             // 255 to recover the uint8 sample, then dequantize using the
+             // shift-folded scale/offset prepared by the loader.
+             vec3 uvw = mniToVoxelUVW(vMni);
+             vec3 inGrid = step(vec3(0.0), uvw) * step(uvw, vec3(1.0));
+             float inside = inGrid.x * inGrid.y * inGrid.z;
+             float u8 = texture(uVoxelTex, uvw).r * 255.0;
+             float zscore = u8 * uVoxelScale + uVoxelOffset;
+             float range = max(uVoxelMax - uVoxelMin, 1e-5);
+             float t = clamp((zscore - uVoxelMin) / range, 0.0, 1.0);
+             vec3 mapped = viridis(t) * shade;
+             // Outside the volume: gracefully fall back to baseCol (no overlay).
+             heatCol = mix(baseCol, mix(baseCol, mapped, 0.88), inside);
+           } else if (uHeatmapActive > 0.5 && cIdx >= 0 && cIdx < 34) {
              float density = vIsRight > 0.5
                ? uHeatmapRH[cIdx]
                : uHeatmapLH[cIdx];
@@ -246,10 +305,45 @@ export function BrainCortex({
   }, [selectedRegion, dkNameToId, selectedDkRegion, setSelectedDkRegion]);
 
   // Push PET receptor densities into the shader uniforms whenever the user
-  // picks a different receptor (or data finishes loading).
+  // picks a different receptor (or data finishes loading). Active path
+  // depends on receptorMode — parcel keeps the original 34-array, voxel
+  // uploads a fresh 3D texture sliced from pet_voxels.bin.
   useEffect(() => {
     const u = pialMaterial.userData;
-    if (!activeReceptor || !receptorData) {
+    if (!activeReceptor) {
+      u.uHeatmapActive.value = 0;
+      u.uVoxelActive.value = 0;
+      return;
+    }
+
+    if (receptorMode === 'voxel') {
+      // Voxel mode wins when active. Disable parcel uniforms, swap 3D tex.
+      u.uHeatmapActive.value = 0;
+      if (!petVoxels) {
+        u.uVoxelActive.value = 0;
+        return;
+      }
+      const ent = getReceptorTexture(petVoxels, activeReceptor);
+      if (!ent) {
+        u.uVoxelActive.value = 0;
+        return;
+      }
+      // Dispose any previously uploaded texture to free GPU memory before
+      // attaching the new one — receptor switches happen frequently.
+      const prev = u.uVoxelTex.value as THREE.Data3DTexture | null;
+      if (prev) prev.dispose();
+      u.uVoxelTex.value = ent.texture;
+      u.uVoxelScale.value = ent.scale;
+      u.uVoxelOffset.value = ent.offset;
+      u.uVoxelMin.value = ent.zscoreMin;
+      u.uVoxelMax.value = ent.zscoreMax;
+      u.uVoxelActive.value = 1;
+      return;
+    }
+
+    // Parcel mode (legacy path).
+    u.uVoxelActive.value = 0;
+    if (!receptorData) {
       u.uHeatmapActive.value = 0;
       return;
     }
@@ -264,7 +358,14 @@ export function BrainCortex({
     u.uHeatmapMin.value = range.min;
     u.uHeatmapMax.value = range.max;
     u.uHeatmapActive.value = 1;
-  }, [activeReceptor, receptorData, pialMaterial]);
+  }, [activeReceptor, receptorData, receptorMode, petVoxels, pialMaterial]);
+
+  // Free the uploaded 3D texture when the cortex unmounts so we don't leak
+  // GPU memory on hot-reload or scene tear-down.
+  useEffect(() => () => {
+    const tex = pialMaterial.userData.uVoxelTex.value as THREE.Data3DTexture | null;
+    if (tex) tex.dispose();
+  }, [pialMaterial]);
 
   const whiteMaterial = useMemo(() => {
     return new THREE.MeshPhysicalMaterial({

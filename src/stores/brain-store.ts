@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { BrainRegion, Lobe } from '../data/brain-regions';
+import type { PetVoxelDataset } from '../utils/pet-voxels';
 
 export type ViewScale = 'macro' | 'meso' | 'micro';
 
@@ -71,6 +72,13 @@ interface BrainState {
   activeReceptor: string | null;
   receptorData: ReceptorData | null;
 
+  /** Voxel-level Hansen 2022 PET data (Phase 1: pipeline; Phase 2/3 wire to
+   *  shaders). When `receptorMode === 'voxel'` the cortex/subcortex shaders
+   *  sample a 3D texture at each vertex's MNI position instead of using the
+   *  parcel-averaged value, giving smooth continuous density. */
+  petVoxels: PetVoxelDataset | null;
+  receptorMode: 'parcel' | 'voxel';
+
   // Layers visibility
   visibleLobes: Set<Lobe>;
   opacity: Record<string, number>; // regionId -> opacity
@@ -101,6 +109,8 @@ interface BrainState {
   setHighlightedTransmitter: (id: string | null) => void;
   setReceptorData: (data: ReceptorData) => void;
   setActiveReceptor: (id: string | null) => void;
+  setPetVoxels: (data: PetVoxelDataset) => void;
+  setReceptorMode: (mode: 'parcel' | 'voxel') => void;
   toggleLobe: (lobe: Lobe) => void;
   setViewScale: (scale: ViewScale) => void;
   enterMesoView: (region: BrainRegion) => void;
@@ -128,6 +138,8 @@ export const useBrainStore = create<BrainState>((set) => ({
   highlightedTransmitter: null,
   activeReceptor: null,
   receptorData: null,
+  petVoxels: null,
+  receptorMode: 'parcel',
   visibleLobes: new Set<Lobe>(['frontal', 'parietal', 'temporal', 'occipital', 'insular', 'subcortical', 'brainstem', 'cerebellum', 'white_matter']),
   opacity: {},
   viewScale: 'macro',
@@ -155,6 +167,9 @@ export const useBrainStore = create<BrainState>((set) => ({
   setReceptorData: (data) => set({ receptorData: data }),
   setActiveReceptor: (id) =>
     set((s) => (s.activeReceptor === id ? s : { activeReceptor: id })),
+  setPetVoxels: (data) => set({ petVoxels: data }),
+  setReceptorMode: (mode) =>
+    set((s) => (s.receptorMode === mode ? s : { receptorMode: mode })),
 
   toggleLobe: (lobe) => set((state) => {
     const next = new Set(state.visibleLobes);

@@ -418,23 +418,6 @@ export function BrainCortex({
     );
   }, [activeOverlay, loadedOverlays, overlayManifest, pialMaterial]);
 
-  // Threshold + explode slider sync. Threshold goes to the fragment alpha
-  // branch; explode goes to the vertex position branch. Material needs
-  // `transparent: true` whenever threshold is active so the alpha writes
-  // actually take effect (PBR default is opaque).
-  useEffect(() => {
-    const u = pialMaterial.userData;
-    u.uThreshold.value = overlayThreshold;
-    u.uExplode.value = explodeFactor;
-    // Keep the existing xray/hidden opacity contract intact — only switch
-    // on `transparent` when a threshold is requested AND the material is
-    // currently at full opacity.
-    if (overlayThreshold > 0.01 && pialMaterial.opacity > 0.99) {
-      pialMaterial.transparent = true;
-    }
-    pialMaterial.needsUpdate = true;
-  }, [overlayThreshold, explodeFactor, pialMaterial]);
-
   // Free the uploaded 3D texture when the cortex unmounts so we don't leak
   // GPU memory on hot-reload or scene tear-down.
   useEffect(() => () => {
@@ -443,7 +426,7 @@ export function BrainCortex({
   }, [pialMaterial]);
 
   const whiteMaterial = useMemo(() => {
-    return new THREE.MeshPhysicalMaterial({
+    const mat = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#e8e0d0'),
       emissive: new THREE.Color('#1a1812'),
       emissiveIntensity: 0.15,
@@ -461,7 +444,42 @@ export function BrainCortex({
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     });
+
+    // 분해도에 pial과 같이 따라가도록 vertex shader에 hemisphere X-split을
+    // 주입 (pial 공식과 동일: position.x 부호로 반구 판단 → ±uExplode·4.0).
+    mat.userData.uExplode = { value: 0 };
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uExplode = mat.userData.uExplode;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+           uniform float uExplode;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `vec3 transformed = vec3(position);
+           float hemiSign = step(0.0001, position.x) > 0.5 ? 1.0 : -1.0;
+           transformed.x += hemiSign * uExplode * 4.0;`
+        );
+    };
+
+    return mat;
   }, []);
+
+  // Threshold + explode slider sync. Threshold goes to the pial fragment
+  // alpha branch; explode goes to both pial and white-matter vertex
+  // shaders so the two surfaces split together.
+  useEffect(() => {
+    const u = pialMaterial.userData;
+    u.uThreshold.value = overlayThreshold;
+    u.uExplode.value = explodeFactor;
+    whiteMaterial.userData.uExplode.value = explodeFactor;
+    if (overlayThreshold > 0.01 && pialMaterial.opacity > 0.99) {
+      pialMaterial.transparent = true;
+    }
+    pialMaterial.needsUpdate = true;
+  }, [overlayThreshold, explodeFactor, pialMaterial, whiteMaterial]);
 
   // Collect ONLY the cortex primitives from the loaded scene. Previously the
   // traversal used `else pial.push(...)` as the fallback, which swept the

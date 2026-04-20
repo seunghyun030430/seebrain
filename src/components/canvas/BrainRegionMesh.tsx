@@ -134,7 +134,17 @@ export function BrainRegionMesh({ region }: Props) {
     opacity = 0.18;
   }
 
-  if (!shouldRender) return null;
+  // showLabels가 켜져 있으면 idle cortical 마커가 숨겨진 상태에서도 라벨은
+  // 표시되어야 한다 (라벨 전용 group). 그 외에는 종래대로 shouldRender가
+  // false면 아예 렌더하지 않는다.
+  if (!shouldRender) {
+    if (!showLabels) return null;
+    return (
+      <group position={displayPos}>
+        <RegionLabel region={region} />
+      </group>
+    );
+  }
 
   return (
     <group position={displayPos}>
@@ -186,32 +196,47 @@ export function BrainRegionMesh({ region }: Props) {
         </mesh>
       )}
 
-      {/* Label — offset upward in Z (superior) */}
-      {showLabels && (isHovered || isSelected) && (
-        <Html
-          center
-          distanceFactor={15}
-          style={{ pointerEvents: 'none', userSelect: 'none' }}
-          position={[0, 0, Math.max(...region.size) * 0.5 + 0.3]}
-        >
-          <div style={{
-            background: 'rgba(0,0,0,0.88)',
-            color: '#fff',
-            padding: '5px 12px',
-            borderRadius: 8,
-            fontSize: 12,
-            fontFamily: 'system-ui, sans-serif',
-            whiteSpace: 'nowrap',
-            border: `1.5px solid ${region.color}`,
-            boxShadow: `0 0 12px ${region.color}44`,
-          }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{region.nameKo}</div>
-            <div style={{ fontSize: 10, opacity: 0.6, marginTop: 1 }}>
-              {region.abbreviation} · {region.nameEn}
-            </div>
-          </div>
-        </Html>
+      {/* 라벨: 토글이 켜져 있거나 hover/select 상태면 표시. */}
+      {(showLabels || isHovered || isSelected) && (
+        <RegionLabel region={region} emphasized={isHovered || isSelected} />
       )}
     </group>
+  );
+}
+
+function RegionLabel({
+  region,
+  emphasized = false,
+}: {
+  region: BrainRegion;
+  emphasized?: boolean;
+}) {
+  return (
+    <Html
+      center
+      distanceFactor={15}
+      style={{ pointerEvents: 'none', userSelect: 'none' }}
+      position={[0, 0, Math.max(...region.size) * 0.5 + 0.3]}
+    >
+      <div style={{
+        background: emphasized ? 'rgba(0,0,0,0.88)' : 'rgba(0,0,0,0.55)',
+        color: '#fff',
+        padding: emphasized ? '5px 12px' : '3px 8px',
+        borderRadius: 8,
+        fontSize: emphasized ? 12 : 10,
+        fontFamily: 'system-ui, sans-serif',
+        whiteSpace: 'nowrap',
+        border: `${emphasized ? 1.5 : 1}px solid ${region.color}`,
+        boxShadow: emphasized ? `0 0 12px ${region.color}44` : 'none',
+        lineHeight: 1.2,
+      }}>
+        <span style={{ fontWeight: emphasized ? 700 : 600 }}>
+          {region.nameEn}
+        </span>
+        <span style={{ opacity: 0.65, marginLeft: 5 }}>
+          ({region.nameKo})
+        </span>
+      </div>
+    </Html>
   );
 }

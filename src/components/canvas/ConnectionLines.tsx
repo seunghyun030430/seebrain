@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getRegionById } from '../../data/brain-regions';
@@ -19,6 +19,44 @@ function createCurve(
 
   const curve = new THREE.QuadraticBezierCurve3(s, mid, e);
   return curve.getPoints(segments);
+}
+
+// Bezier curve rendered as a three.js Line. Wrapper lets us set renderOrder
+// via ref (the JSX `<line>` intrinsic collides with SVG's line element type).
+function ConnectionLine({
+  points,
+  color,
+  opacity,
+}: {
+  points: THREE.Vector3[];
+  color: string;
+  opacity: number;
+}) {
+  const ref = useRef<THREE.Line>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.renderOrder = 5;
+  }, []);
+  const positions = useMemo(
+    () => new Float32Array(points.flatMap((p) => [p.x, p.y, p.z])),
+    [points]
+  );
+  return (
+    <line ref={ref as never}>
+      <bufferGeometry>
+        <bufferAttribute
+          attach="attributes-position"
+          args={[positions, 3]}
+        />
+      </bufferGeometry>
+      <lineBasicMaterial
+        color={color}
+        transparent
+        opacity={opacity}
+        depthTest={false}
+        depthWrite={false}
+      />
+    </line>
+  );
 }
 
 // Animated signal particle along a path
@@ -109,22 +147,13 @@ export function ConnectionLines() {
             {/* Connection line */}
             {/* 반투명 cortex가 depth를 기록해 뒤쪽 연결선이 보이지 않는
                 문제를 depthTest=false로 우회 — 선/입자는 renderOrder로
-                cortex 다음에 항상 덮어 그린다. */}
-            <line renderOrder={5}>
-              <bufferGeometry>
-                <bufferAttribute
-                  attach="attributes-position"
-                  args={[new Float32Array(conn.points.flatMap((p: THREE.Vector3) => [p.x, p.y, p.z])), 3]}
-                />
-              </bufferGeometry>
-              <lineBasicMaterial
-                color={color}
-                transparent
-                opacity={lineOpacity}
-                depthTest={false}
-                depthWrite={false}
-              />
-            </line>
+                cortex 다음에 항상 덮어 그린다. (JSX `<line>`에 직접 renderOrder
+                prop을 넣으면 SVG 타입과 충돌하므로 ref+useEffect로 설정.) */}
+            <ConnectionLine
+              points={conn.points}
+              color={color}
+              opacity={lineOpacity}
+            />
 
             {/* Animated signal particle */}
             <SignalParticle

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useGLTF } from '@react-three/drei';
+import { Html, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -84,6 +84,7 @@ export function Subcortical() {
     overlayManifest,
     overlayThreshold,
     explodeFactor,
+    showLabels,
   } = useBrainStore();
 
   const pieces = useMemo<SubcorticalPiece[]>(() => {
@@ -244,6 +245,7 @@ export function Subcortical() {
             visibleLobes={visibleLobes}
             transparencyMode={transparencyMode}
             regionActivations={regionActivations}
+            showLabels={showLabels}
             onSelect={() => {
               if (!p.regionId) return;
               const r = BRAIN_REGIONS.find((x) => x.id === p.regionId);
@@ -285,6 +287,7 @@ interface MeshProps {
   visibleLobes: Set<string>;
   transparencyMode: boolean;
   regionActivations: Map<string, number>;
+  showLabels: boolean;
   onSelect: () => void;
   onHover: (state: boolean) => void;
 }
@@ -303,6 +306,7 @@ function SubcorticalMesh({
   visibleLobes,
   transparencyMode,
   regionActivations,
+  showLabels,
   onSelect,
   onHover,
 }: MeshProps) {
@@ -569,25 +573,77 @@ function SubcorticalMesh({
 
   if (!isVisible) return null;
 
+  // Label은 toggle ON이거나 hover/select 상태일 때만. 매핑된 regionId가
+  // 없는 primitive(브레인스토름 예비 mesh)는 라벨을 띄우지 않는다.
+  const showLabel =
+    !!region && (showLabels || isHovered || isSelected);
+
   return (
-    <mesh
-      ref={meshRef}
-      geometry={piece.geometry}
-      material={material}
-      position={explodeOffset}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        onHover(true);
-        document.body.style.cursor = 'pointer';
-      }}
-      onPointerOut={() => {
-        onHover(false);
-        document.body.style.cursor = 'auto';
-      }}
-    />
+    <group position={explodeOffset}>
+      <mesh
+        ref={meshRef}
+        geometry={piece.geometry}
+        material={material}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          onHover(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          onHover(false);
+          document.body.style.cursor = 'auto';
+        }}
+      />
+      {showLabel && region && (
+        <SubcorticalLabel
+          region={region}
+          center={piece.center}
+          emphasized={isHovered || isSelected}
+        />
+      )}
+    </group>
+  );
+}
+
+function SubcorticalLabel({
+  region,
+  center,
+  emphasized,
+}: {
+  region: NonNullable<ReturnType<typeof BRAIN_REGIONS.find>>;
+  center: THREE.Vector3;
+  emphasized: boolean;
+}) {
+  return (
+    <Html
+      center
+      distanceFactor={15}
+      style={{ pointerEvents: 'none', userSelect: 'none' }}
+      position={[center.x, center.y, center.z]}
+    >
+      <div style={{
+        background: emphasized ? 'rgba(0,0,0,0.88)' : 'rgba(0,0,0,0.55)',
+        color: '#fff',
+        padding: emphasized ? '5px 12px' : '3px 8px',
+        borderRadius: 8,
+        fontSize: emphasized ? 12 : 10,
+        fontFamily: 'system-ui, sans-serif',
+        whiteSpace: 'nowrap',
+        border: `${emphasized ? 1.5 : 1}px solid ${region.color}`,
+        boxShadow: emphasized ? `0 0 12px ${region.color}44` : 'none',
+        lineHeight: 1.2,
+      }}>
+        <span style={{ fontWeight: emphasized ? 700 : 600 }}>
+          {region.nameEn}
+        </span>
+        <span style={{ opacity: 0.65, marginLeft: 5 }}>
+          ({region.nameKo})
+        </span>
+      </div>
+    </Html>
   );
 }

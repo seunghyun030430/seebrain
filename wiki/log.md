@@ -2,6 +2,22 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-04-21] ingest | VIP 엔티티 3종 대폭 확장
+
+**발단**: 사용자 요청 — "VIP에 대해 조사해서 위키에 자세히 정리". 기존 [[vip]]·[[vip-receptor]]·[[vip-interneuron]] 3 페이지가 모두 ~30–40줄의 얇은 stub 수준. peptide의 두 핵심 축(피질 disinhibition + SCN circadian)과 VPAC1/VPAC2 이중성, 2025 최신 subtype × subtype 회로 연구가 반영되지 않음.
+
+**수행**:
+
+1. 최신 문헌 3회 서치: VPAC1/VPAC2 receptor pharmacology (2024–25), VIP-SST-PV disinhibition microcircuit (2024–25), SCN VIP-VPAC2 circadian (2024). 2025년 J Neurosci·bioRxiv·Sci Rep + 2026 J Physiol 신규 문서 확보
+2. [[vip]]: 28 aa peptide 구조·preproVIP(PHM-27 공동생성)·secretin/glucagon superfamily·LDCV·양쪽 핵심 회로(cortical disinhibition + SCN) + 말초(혈관·장·폐·췌장·면역) + 임상(VIPoma·수면·자폐·알츠하이머·당뇨) + Hansen PET atlas 부재·Ceballos 2026 atlas 포함 설명
+3. [[vip-receptor]]: VPAC1 vs VPAC2 비교표(유전자·선택적 agonist·CNS/말초 분포·기능·임상), two-step binding·Gs→cAMP/PKA→CREB→Per gene, BAY 55-9837/Ro 25-1553/PACAP(6-38), PACAP ligand overlap 경고
+4. [[vip-interneuron]]: CGE/5-HT3aR 계보, L2/3 농축, 3-노드 disinhibition motif ASCII, 2025 subtype×subtype 연구 4편 요약, CR/CCK/ChAT 공존, reward/punishment saliency gate, V1 약자극 증폭, critical period 발달
+5. 세 페이지 모두 v2 frontmatter 적용 (last_confirmed·수치 confidence·sources_count·typed relations)
+
+**결과**: 3 페이지 각각 ~30줄 → ~150줄 규모. peptide·receptor·cell type을 한 set으로 교차 조회 가능. Ceballos 2026 neuropeptide atlas가 wiki에 도입되면 VPAC1/VPAC2 density overlay 후보 문서 확보.
+
+**의도**: meso 뷰의 L2/3 VIP→SST→Pyramidal disinhibition 교수 시나리오 + macro 뷰의 SCN "생체시계 hub" narrative 양쪽에 당장 참조 가능한 1차 근거 문서. 추후 neuropeptide panel 추가 시 VIP가 canonical case study.
+
 ## [2026-04-20] synthesis | ADHD pharmacology 페이지 작성
 
 **발단**: 사용자 질문 — "도파민 수용체 5개 중 왜 D2만 (PET overlay에) 있나?" 답변 과정에서 ADHD 약리가 D1·D2·NET·α2A 중심으로 설계됐고 D3·D4·D5가 임상 타깃이 아닌 것과 PET 리간드 부재가 같은 뿌리라는 연결을 발견 → 재사용 가치 있는 synthesis로 승격.

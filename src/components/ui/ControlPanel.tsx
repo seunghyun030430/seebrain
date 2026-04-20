@@ -7,50 +7,445 @@ import { NeurotransmitterPanel } from './NeurotransmitterPanel';
 import { OverlayPanel } from './OverlayPanel';
 
 /**
- * Cortical lobes that live on the cortex surface itself — controlled via
- * the DK atlas paint + region markers. Listed separately from the deep
- * anatomy so the tree reads "Cortex / Deep / Overlays".
+ * SeeBrain sidebar — tabbed layout.
+ *
+ * 탭 4개(해부·분자·이미징·시나리오)로 나누어 한 화면에 필요한 컨트롤만
+ * 보이게 하고, 각 탭 내부 스크롤을 최소화. 헤더·검색·탭바·푸터는 항상
+ * 고정, 탭 콘텐츠만 overflow-y auto.
  */
+
 const CORTICAL_LOBES: Lobe[] = ['frontal', 'parietal', 'temporal', 'occipital', 'insular'];
 const DEEP_LOBES: Lobe[] = ['subcortical', 'brainstem', 'cerebellum', 'white_matter'];
 
 const SCENARIOS = [
-  { id: 'vision', name: '시각 경로', desc: '빛 → 망막 → LGN → V1 → V2 → V4/V5', icon: '👁' },
-  { id: 'language', name: '언어 경로', desc: '소리 → A1 → Wernicke → Broca → M1', icon: '🗣' },
-  { id: 'fear', name: '공포 반응', desc: '시각 → FFA → Amygdala → Hypothalamus', icon: '😨' },
-  { id: 'memory', name: '기억 형성', desc: '피질 → 내후각피질 → 해마 → 대뇌피질', icon: '🧠' },
-  { id: 'motor', name: '운동 실행', desc: 'PFC → SMA → M1 → 척수 → 근육', icon: '🏃' },
+  { id: 'vision', name: '시각', desc: '빛 → 망막 → LGN → V1 → V2 → V4/V5' },
+  { id: 'language', name: '언어', desc: '소리 → A1 → Wernicke → Broca → M1' },
+  { id: 'fear', name: '공포', desc: '시각 → FFA → 편도 → 시상하부' },
+  { id: 'memory', name: '기억', desc: '피질 → 내후각 → 해마 → 피질' },
+  { id: 'motor', name: '운동', desc: 'PFC → SMA → M1 → 척수' },
 ];
 
-export function ControlPanel() {
-  const {
-    visibleLobes, toggleLobe,
-    showConnections, toggleConnections,
-    showLabels, toggleLabels,
-    cortexMode, setCortexMode,
-    showWhiteMatter, toggleWhiteMatter,
-    showRegionMarkers, toggleRegionMarkers,
-    isSimulating, setSimulating,
-    activeScenario, setActiveScenario,
-    setRegionActivation, resetActivations,
-  } = useBrainStore();
+type TabId = 'anatomy' | 'molecules' | 'imaging' | 'scenarios';
 
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'anatomy', label: '해부' },
+  { id: 'molecules', label: '분자' },
+  { id: 'imaging', label: '이미징' },
+  { id: 'scenarios', label: '시나리오' },
+];
+
+// ── Theme ────────────────────────────────────────────────────────────
+const C = {
+  bg: 'rgba(10, 12, 22, 0.92)',
+  border: 'rgba(255, 255, 255, 0.06)',
+  borderStrong: 'rgba(255, 255, 255, 0.1)',
+  textPrimary: '#e8ecf5',
+  textSecondary: 'rgba(232, 236, 245, 0.58)',
+  textMuted: 'rgba(232, 236, 245, 0.38)',
+  accent: '#6aa6ff',
+  accentSoft: 'rgba(106, 166, 255, 0.14)',
+  danger: '#ff9090',
+};
+
+export function ControlPanel() {
+  const [tab, setTab] = useState<TabId>('anatomy');
   const [searchQuery, setSearchQuery] = useState('');
   const isMobile = useIsMobile();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Search regions
-  const searchResults = searchQuery.length > 0
-    ? BRAIN_REGIONS.filter(r =>
-        r.nameKo.includes(searchQuery) ||
-        r.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.abbreviation.toLowerCase().includes(searchQuery.toLowerCase())
-      ).slice(0, 8)
-    : [];
+  const selectRegion = useBrainStore((s) => s.selectRegion);
+  const searchResults =
+    searchQuery.length > 0
+      ? BRAIN_REGIONS.filter(
+          (r) =>
+            r.nameKo.includes(searchQuery) ||
+            r.nameEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            r.abbreviation.toLowerCase().includes(searchQuery.toLowerCase()),
+        ).slice(0, 6)
+      : [];
 
-  const { selectRegion } = useBrainStore();
+  const panelStyle: React.CSSProperties = isMobile
+    ? {
+        position: 'fixed',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        maxHeight: '82vh',
+        display: 'flex',
+        flexDirection: 'column',
+        background: C.bg,
+        backdropFilter: 'blur(18px)',
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        border: `1px solid ${C.border}`,
+        borderBottom: 'none',
+        color: C.textPrimary,
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        zIndex: 100,
+        visibility: mobileOpen ? 'visible' : 'hidden',
+        opacity: mobileOpen ? 1 : 0,
+        pointerEvents: mobileOpen ? 'auto' : 'none',
+        transform: mobileOpen ? 'translateY(0)' : 'translateY(12px)',
+        transition: 'opacity 0.22s, transform 0.22s, visibility 0.22s',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        WebkitOverflowScrolling: 'touch',
+      }
+    : {
+        position: 'absolute',
+        top: 16,
+        left: 16,
+        width: 320,
+        maxHeight: 'calc(100vh - 32px)',
+        display: 'flex',
+        flexDirection: 'column',
+        background: C.bg,
+        backdropFilter: 'blur(18px)',
+        borderRadius: 16,
+        border: `1px solid ${C.border}`,
+        color: C.textPrimary,
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        zIndex: 100,
+        boxShadow: '0 20px 60px rgba(0, 0, 0, 0.4)',
+      };
 
-  // Run scenario simulation
+  return (
+    <>
+      {isMobile && (
+        <>
+          <button
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label={mobileOpen ? '패널 닫기' : '패널 열기'}
+            style={{
+              position: 'fixed',
+              top: 'max(12px, env(safe-area-inset-top))',
+              left: 12,
+              zIndex: 110,
+              width: 42,
+              height: 42,
+              borderRadius: 12,
+              border: `1px solid ${C.borderStrong}`,
+              background: C.bg,
+              backdropFilter: 'blur(14px)',
+              color: C.textPrimary,
+              fontSize: 17,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            {mobileOpen ? '✕' : '☰'}
+          </button>
+          {mobileOpen && (
+            <div
+              onClick={() => setMobileOpen(false)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(0, 0, 0, 0.45)',
+                zIndex: 99,
+              }}
+            />
+          )}
+        </>
+      )}
+
+      <div style={panelStyle}>
+        {isMobile && (
+          <div
+            onClick={() => setMobileOpen(false)}
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              padding: '8px 0 4px',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                width: 38,
+                height: 4,
+                borderRadius: 2,
+                background: 'rgba(255,255,255,0.22)',
+              }}
+            />
+          </div>
+        )}
+
+        {/* Header */}
+        <div
+          style={{
+            padding: '18px 18px 14px',
+            borderBottom: `1px solid ${C.border}`,
+            flexShrink: 0,
+          }}
+        >
+          <div
+            style={{
+              fontSize: 19,
+              fontWeight: 650,
+              color: C.textPrimary,
+              letterSpacing: '-0.01em',
+            }}
+          >
+            <span style={{ color: C.accent }}>See</span>Brain
+          </div>
+          <div style={{ fontSize: 11, color: C.textMuted, marginTop: 2 }}>
+            Human Brain Digital Twin
+          </div>
+        </div>
+
+        {/* Search — always visible */}
+        <div style={{ padding: '12px 18px', flexShrink: 0 }}>
+          <div style={{ position: 'relative' }}>
+            <input
+              type="text"
+              placeholder="영역 검색"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '8px 12px 8px 34px',
+                borderRadius: 9,
+                border: `1px solid ${C.border}`,
+                background: 'rgba(255,255,255,0.04)',
+                color: C.textPrimary,
+                fontSize: 13,
+                outline: 'none',
+                boxSizing: 'border-box',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                left: 12,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: C.textMuted,
+                fontSize: 13,
+                pointerEvents: 'none',
+              }}
+            >
+              ⌕
+            </div>
+          </div>
+          {searchResults.length > 0 && (
+            <div
+              style={{
+                marginTop: 8,
+                padding: 4,
+                background: 'rgba(255,255,255,0.03)',
+                borderRadius: 8,
+                border: `1px solid ${C.border}`,
+              }}
+            >
+              {searchResults.map((r) => (
+                <div
+                  key={r.id}
+                  onClick={() => {
+                    selectRegion(r);
+                    setSearchQuery('');
+                  }}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    transition: 'background 0.15s',
+                  }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLDivElement).style.background =
+                      'rgba(255,255,255,0.06)';
+                  }}
+                  onMouseLeave={(e) => {
+                    (e.currentTarget as HTMLDivElement).style.background = 'transparent';
+                  }}
+                >
+                  <span style={{ color: C.textPrimary }}>{r.nameKo}</span>
+                  <span style={{ color: C.textMuted, fontSize: 10 }}>
+                    {r.abbreviation}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Tab bar */}
+        <div
+          style={{
+            display: 'flex',
+            padding: '0 12px',
+            gap: 2,
+            borderBottom: `1px solid ${C.border}`,
+            flexShrink: 0,
+          }}
+        >
+          {TABS.map((t) => {
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                style={{
+                  flex: 1,
+                  padding: '10px 4px 11px',
+                  border: 'none',
+                  background: 'transparent',
+                  color: active ? C.textPrimary : C.textSecondary,
+                  fontSize: 12,
+                  fontWeight: active ? 600 : 500,
+                  cursor: 'pointer',
+                  position: 'relative',
+                  transition: 'color 0.15s',
+                }}
+              >
+                {t.label}
+                {active && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      left: 10,
+                      right: 10,
+                      bottom: -1,
+                      height: 2,
+                      borderRadius: 2,
+                      background: C.accent,
+                    }}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab content — only this scrolls */}
+        <div
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            padding: '14px 18px',
+            minHeight: 0,
+          }}
+        >
+          {tab === 'anatomy' && <AnatomyTab />}
+          {tab === 'molecules' && (
+            <SectionFrame label="신경전달물질">
+              <NeurotransmitterPanel />
+            </SectionFrame>
+          )}
+          {tab === 'imaging' && (
+            <SectionFrame label="PET / 시냅스 오버레이">
+              <OverlayPanel />
+            </SectionFrame>
+          )}
+          {tab === 'scenarios' && <ScenariosTab />}
+        </div>
+
+        {/* Footer */}
+        <div
+          style={{
+            padding: '10px 18px',
+            borderTop: `1px solid ${C.border}`,
+            fontSize: 10,
+            color: C.textMuted,
+            display: 'flex',
+            justifyContent: 'space-between',
+            flexShrink: 0,
+          }}
+        >
+          <span>{BRAIN_REGIONS.length} regions · MNI152</span>
+          <span>WebGL</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ── Tab: Anatomy ─────────────────────────────────────────────────────
+function AnatomyTab() {
+  const {
+    visibleLobes,
+    toggleLobe,
+    showConnections,
+    toggleConnections,
+    showLabels,
+    toggleLabels,
+    cortexMode,
+    setCortexMode,
+    showWhiteMatter,
+    toggleWhiteMatter,
+    showRegionMarkers,
+    toggleRegionMarkers,
+  } = useBrainStore();
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <SectionFrame label="피질 렌더링">
+        <CortexModePill value={cortexMode} onChange={setCortexMode} />
+        <div style={{ marginTop: 10 }}>
+          <CheckRow
+            label="백질 경계"
+            value={showWhiteMatter}
+            onToggle={toggleWhiteMatter}
+          />
+        </div>
+      </SectionFrame>
+
+      <SectionFrame label="해부학 레이어">
+        {CORTICAL_LOBES.map((lobe) => (
+          <LobeRow
+            key={lobe}
+            info={LOBE_INFO[lobe]}
+            isOn={visibleLobes.has(lobe)}
+            count={BRAIN_REGIONS.filter((r) => r.lobe === lobe).length}
+            onToggle={() => toggleLobe(lobe)}
+          />
+        ))}
+        <Divider />
+        {DEEP_LOBES.map((lobe) => (
+          <LobeRow
+            key={lobe}
+            info={LOBE_INFO[lobe]}
+            isOn={visibleLobes.has(lobe)}
+            count={BRAIN_REGIONS.filter((r) => r.lobe === lobe).length}
+            onToggle={() => toggleLobe(lobe)}
+          />
+        ))}
+      </SectionFrame>
+
+      <SectionFrame label="오버레이 · 상호작용">
+        <CheckRow
+          label="영역 마커"
+          value={showRegionMarkers}
+          onToggle={toggleRegionMarkers}
+        />
+        <CheckRow label="연결선" value={showConnections} onToggle={toggleConnections} />
+        <CheckRow label="라벨" value={showLabels} onToggle={toggleLabels} />
+        <div style={{ marginTop: 8 }}>
+          <ExplodeSliderRow />
+        </div>
+      </SectionFrame>
+    </div>
+  );
+}
+
+// ── Tab: Scenarios ───────────────────────────────────────────────────
+function ScenariosTab() {
+  const {
+    isSimulating,
+    setSimulating,
+    activeScenario,
+    setActiveScenario,
+    setRegionActivation,
+    resetActivations,
+  } = useBrainStore();
+
   const runScenario = (scenarioId: string) => {
     resetActivations();
     setActiveScenario(scenarioId);
@@ -81,377 +476,135 @@ export function ControlPanel() {
 
     const pathway = pathways[scenarioId];
     if (!pathway) return;
-
     pathway.regions.forEach((regionId, i) => {
       setTimeout(() => {
         setRegionActivation(regionId, 0.9);
-        // Fade down after peak
-        setTimeout(() => {
-          setRegionActivation(regionId, 0.5);
-        }, 800);
+        setTimeout(() => setRegionActivation(regionId, 0.5), 800);
       }, pathway.delays[i]);
     });
-
-    // Reset after animation
-    setTimeout(() => {
-      setSimulating(false);
-    }, Math.max(...pathway.delays) + 2000);
-  };
-
-  // Mobile = bottom sheet that slides up when opened. Desktop = left
-  // sidebar as before. Using absolute + transform so the Canvas isn't
-  // reflowed when the panel opens/closes.
-  const panelStyle: React.CSSProperties = isMobile
-    ? {
-        position: 'fixed',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        maxHeight: '78vh',
-        overflowY: 'auto',
-        background: 'rgba(10, 10, 30, 0.98)',
-        borderTopLeftRadius: 18,
-        borderTopRightRadius: 18,
-        border: '1px solid rgba(255,255,255,0.08)',
-        borderBottom: 'none',
-        color: '#e0e0e0',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        zIndex: 100,
-        // Use opacity + visibility instead of transform so an empty element
-        // doesn't get translated by 0px of its own height.
-        visibility: mobileOpen ? 'visible' : 'hidden',
-        opacity: mobileOpen ? 1 : 0,
-        pointerEvents: mobileOpen ? 'auto' : 'none',
-        transform: mobileOpen ? 'translateY(0)' : 'translateY(12px)',
-        transition: 'opacity 0.22s, transform 0.22s, visibility 0.22s',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-        WebkitOverflowScrolling: 'touch',
-      }
-    : {
-        position: 'absolute',
-        top: 16,
-        left: 16,
-        width: 280,
-        maxHeight: 'calc(100vh - 32px)',
-        overflowY: 'auto',
-        background: 'rgba(10, 10, 30, 0.92)',
-        backdropFilter: 'blur(12px)',
-        borderRadius: 16,
-        border: '1px solid rgba(255,255,255,0.08)',
-        color: '#e0e0e0',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        zIndex: 100,
-      };
-
-  const sectionStyle: React.CSSProperties = {
-    padding: '12px 16px',
-    borderBottom: '1px solid rgba(255,255,255,0.05)',
-  };
-
-  const sectionHeaderStyle: React.CSSProperties = {
-    fontSize: 11,
-    fontWeight: 600,
-    textTransform: 'uppercase' as const,
-    letterSpacing: '0.05em',
-    color: '#888',
-    marginBottom: 8,
-    cursor: 'pointer',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    setTimeout(() => setSimulating(false), Math.max(...pathway.delays) + 2000);
   };
 
   return (
-    <>
-      {/* Mobile: floating toggle button + dim backdrop when the drawer is open */}
-      {isMobile && (
-        <>
-          <button
-            onClick={() => setMobileOpen((o) => !o)}
-            aria-label={mobileOpen ? '패널 닫기' : '패널 열기'}
-            style={{
-              position: 'fixed',
-              top: 'max(12px, env(safe-area-inset-top))',
-              left: 12,
-              zIndex: 110,
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(10, 10, 30, 0.82)',
-              backdropFilter: 'blur(10px)',
-              color: '#fff',
-              fontSize: 18,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              padding: 0,
-            }}
-          >
-            {mobileOpen ? '✕' : '☰'}
-          </button>
-          {mobileOpen && (
-            <div
-              onClick={() => setMobileOpen(false)}
+    <SectionFrame
+      label="신호 전달 시나리오"
+      trailing={
+        isSimulating && <span style={{ fontSize: 10, color: C.accent }}>실행 중</span>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {SCENARIOS.map((s) => {
+          const active = activeScenario === s.id;
+          return (
+            <button
+              key={s.id}
+              onClick={() => !isSimulating && runScenario(s.id)}
+              disabled={isSimulating}
               style={{
-                position: 'fixed',
-                inset: 0,
-                background: 'rgba(0, 0, 0, 0.4)',
-                zIndex: 99,
+                padding: '10px 12px',
+                textAlign: 'left',
+                borderRadius: 10,
+                background: active ? C.accentSoft : 'rgba(255,255,255,0.03)',
+                border: active ? `1px solid ${C.accent}66` : `1px solid ${C.border}`,
+                color: C.textPrimary,
+                cursor: isSimulating ? 'not-allowed' : 'pointer',
+                opacity: isSimulating && !active ? 0.4 : 1,
+                transition: 'all 0.15s',
               }}
-            />
-          )}
-        </>
-      )}
-
-      <div style={panelStyle}>
-        {/* Mobile drag handle — visual cue that the sheet is scrollable/dismissable */}
-        {isMobile && (
-          <div
-            onClick={() => setMobileOpen(false)}
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              padding: '8px 0 4px',
-              cursor: 'pointer',
-            }}
-          >
-            <div
-              style={{
-                width: 40,
-                height: 4,
-                borderRadius: 2,
-                background: 'rgba(255,255,255,0.25)',
+              onMouseEnter={(e) => {
+                if (!isSimulating && !active)
+                  (e.currentTarget as HTMLButtonElement).style.background =
+                    'rgba(255,255,255,0.06)';
               }}
-            />
-          </div>
-        )}
-
-      {/* Title */}
-      <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#fff' }}>
-          <span style={{ color: '#88ccff' }}>See</span>Brain
-        </h1>
-        <div style={{ fontSize: 11, opacity: 0.4, marginTop: 2 }}>
-          Human Brain Digital Twin
-        </div>
-      </div>
-
-      {/* Search */}
-      <div style={sectionStyle}>
-        <input
-          type="text"
-          placeholder="영역 검색... (e.g. 해마, V1, Broca)"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '8px 12px',
-            borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.1)',
-            background: 'rgba(255,255,255,0.05)',
-            color: '#fff',
-            fontSize: 13,
-            outline: 'none',
-            boxSizing: 'border-box',
-          }}
-        />
-        {searchResults.length > 0 && (
-          <div style={{ marginTop: 6 }}>
-            {searchResults.map(r => (
+              onMouseLeave={(e) => {
+                if (!active)
+                  (e.currentTarget as HTMLButtonElement).style.background =
+                    'rgba(255,255,255,0.03)';
+              }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{s.name}</div>
               <div
-                key={r.id}
-                onClick={() => {
-                  selectRegion(r);
-                  setSearchQuery('');
-                }}
                 style={{
-                  padding: '6px 10px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  transition: 'background 0.15s',
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.background = 'rgba(255,255,255,0.08)';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.background = 'transparent';
+                  fontSize: 11,
+                  color: C.textSecondary,
+                  marginTop: 3,
+                  lineHeight: 1.4,
                 }}
               >
-                <span>{r.nameKo}</span>
-                <span style={{ opacity: 0.4, fontSize: 10 }}>{r.abbreviation}</span>
+                {s.desc}
               </div>
-            ))}
-          </div>
-        )}
+            </button>
+          );
+        })}
       </div>
-
-      {/* Anatomy tree — cortex mode + lobe groups */}
-      <div style={sectionStyle}>
-        <div style={sectionHeaderStyle}>
-          <span>해부학 레이어</span>
-        </div>
-
-        {/* Cortex group ─────────────────────────────────────────── */}
-        <TreeGroupHeader label="피질 (Cortex)" />
-        <div style={{ padding: '2px 0 6px 14px' }}>
-          <ThreeWayPill
-            value={cortexMode}
-            onChange={setCortexMode}
-          />
-          <CheckRow
-            label="백질 경계 (White matter)"
-            value={showWhiteMatter}
-            onToggle={toggleWhiteMatter}
-          />
-          {CORTICAL_LOBES.map((lobe) => (
-            <LobeRow
-              key={lobe}
-              lobe={lobe}
-              info={LOBE_INFO[lobe]}
-              isOn={visibleLobes.has(lobe)}
-              count={BRAIN_REGIONS.filter((r) => r.lobe === lobe).length}
-              onToggle={() => toggleLobe(lobe)}
-            />
-          ))}
-        </div>
-
-        {/* Deep structures group ──────────────────────────────────── */}
-        <TreeGroupHeader label="피질하 · 깊이 (Deep)" />
-        <div style={{ padding: '2px 0 6px 14px' }}>
-          {DEEP_LOBES.map((lobe) => (
-            <LobeRow
-              key={lobe}
-              lobe={lobe}
-              info={LOBE_INFO[lobe]}
-              isOn={visibleLobes.has(lobe)}
-              count={BRAIN_REGIONS.filter((r) => r.lobe === lobe).length}
-              onToggle={() => toggleLobe(lobe)}
-            />
-          ))}
-        </div>
-
-        {/* Overlays group ────────────────────────────────────────── */}
-        <TreeGroupHeader label="오버레이" />
-        <div style={{ padding: '2px 0 6px 14px' }}>
-          <CheckRow
-            label="Region 마커"
-            value={showRegionMarkers}
-            onToggle={toggleRegionMarkers}
-          />
-          <CheckRow
-            label="연결선"
-            value={showConnections}
-            onToggle={toggleConnections}
-          />
-          <CheckRow
-            label="라벨"
-            value={showLabels}
-            onToggle={toggleLabels}
-          />
-          <ExplodeSliderRow />
-        </div>
-      </div>
-
-      {/* Neurotransmitter browser — Tier A (curated) */}
-      <NeurotransmitterPanel />
-
-      {/* PET overlay — multi-modality (Hansen receptor PET, malen-D2,
-          Tuncel SV2A, future tau / neuroinflammation). */}
-      <OverlayPanel />
-
-      {/* Scenarios */}
-      <div style={sectionStyle}>
-        <div style={sectionHeaderStyle}>
-          <span>신호 전달 시나리오</span>
-          {isSimulating && (
-            <span style={{ fontSize: 10, color: '#88ccff' }}>실행 중...</span>
-          )}
-        </div>
-        {SCENARIOS.map(s => (
-          <div
-            key={s.id}
-            onClick={() => !isSimulating && runScenario(s.id)}
-            style={{
-              padding: '8px 10px',
-              borderRadius: 8,
-              marginBottom: 4,
-              cursor: isSimulating ? 'not-allowed' : 'pointer',
-              background: activeScenario === s.id
-                ? 'rgba(136, 204, 255, 0.1)'
-                : 'rgba(255,255,255,0.02)',
-              border: activeScenario === s.id
-                ? '1px solid rgba(136, 204, 255, 0.3)'
-                : '1px solid transparent',
-              transition: 'all 0.2s',
-              opacity: isSimulating && activeScenario !== s.id ? 0.4 : 1,
-            }}
-            onMouseEnter={(e) => {
-              if (!isSimulating) (e.currentTarget as HTMLDivElement).style.background = 'rgba(255,255,255,0.06)';
-            }}
-            onMouseLeave={(e) => {
-              if (activeScenario !== s.id) (e.currentTarget as HTMLDivElement).style.background = 'rgba(255,255,255,0.02)';
-            }}
-          >
-            <div style={{ fontSize: 13 }}>
-              <span style={{ marginRight: 6 }}>{s.icon}</span>
-              {s.name}
-            </div>
-            <div style={{ fontSize: 10, opacity: 0.5, marginTop: 2, marginLeft: 22 }}>
-              {s.desc}
-            </div>
-          </div>
-        ))}
-        {isSimulating && (
-          <button
-            onClick={resetActivations}
-            style={{
-              width: '100%', padding: '6px', marginTop: 4,
-              borderRadius: 6, border: '1px solid rgba(255,100,100,0.3)',
-              background: 'rgba(255,100,100,0.1)', color: '#ff8888',
-              cursor: 'pointer', fontSize: 12,
-            }}
-          >
-            시뮬레이션 정지
-          </button>
-        )}
-      </div>
-
-      {/* Stats */}
-      <div style={{ padding: '12px 16px', fontSize: 10, opacity: 0.3 }}>
-        {BRAIN_REGIONS.length} regions · MNI152 space · WebGL
-      </div>
-      </div>
-    </>
+      {isSimulating && (
+        <button
+          onClick={resetActivations}
+          style={{
+            width: '100%',
+            padding: 8,
+            marginTop: 10,
+            borderRadius: 8,
+            border: '1px solid rgba(255,144,144,0.3)',
+            background: 'rgba(255,144,144,0.08)',
+            color: '#ffa0a0',
+            cursor: 'pointer',
+            fontSize: 12,
+          }}
+        >
+          시뮬레이션 정지
+        </button>
+      )}
+    </SectionFrame>
   );
 }
 
-// ── Tree UI building blocks ──────────────────────────────────────────
+// ── Building blocks ──────────────────────────────────────────────────
 
-function TreeGroupHeader({ label }: { label: string }) {
+function SectionFrame({
+  label,
+  trailing,
+  children,
+}: {
+  label: string;
+  trailing?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <div
-      style={{
-        fontSize: 10,
-        fontWeight: 600,
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
-        color: '#6f7aa0',
-        marginTop: 8,
-        marginBottom: 2,
-        paddingLeft: 2,
-      }}
-    >
-      {label}
+    <div>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 600,
+          color: C.textSecondary,
+          letterSpacing: '0.02em',
+          marginBottom: 10,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
+        <span>{label}</span>
+        {trailing}
+      </div>
+      <div>{children}</div>
     </div>
   );
 }
 
-function ThreeWayPill({
+function Divider() {
+  return (
+    <div
+      style={{
+        height: 1,
+        background: C.border,
+        margin: '8px 4px',
+      }}
+    />
+  );
+}
+
+function CortexModePill({
   value,
   onChange,
 }: {
@@ -467,11 +620,11 @@ function ThreeWayPill({
     <div
       style={{
         display: 'flex',
-        gap: 4,
+        gap: 3,
         padding: 3,
-        borderRadius: 8,
-        background: 'rgba(255,255,255,0.06)',
-        marginBottom: 6,
+        borderRadius: 9,
+        background: 'rgba(255,255,255,0.04)',
+        border: `1px solid ${C.border}`,
       }}
     >
       {options.map((opt) => {
@@ -482,13 +635,13 @@ function ThreeWayPill({
             onClick={() => onChange(opt.id)}
             style={{
               flex: 1,
-              padding: '4px 0',
-              borderRadius: 5,
+              padding: '6px 0',
+              borderRadius: 6,
               border: 'none',
-              background: active ? '#88ccff' : 'transparent',
-              color: active ? '#0a0a1a' : '#ccc',
-              fontSize: 11,
-              fontWeight: active ? 700 : 500,
+              background: active ? C.accent : 'transparent',
+              color: active ? '#081020' : C.textSecondary,
+              fontSize: 11.5,
+              fontWeight: active ? 650 : 500,
               cursor: 'pointer',
               transition: 'all 0.15s',
             }}
@@ -505,19 +658,24 @@ function ExplodeSliderRow() {
   const explodeFactor = useBrainStore((s) => s.explodeFactor);
   const setExplodeFactor = useBrainStore((s) => s.setExplodeFactor);
   return (
-    <div style={{
-      padding: '4px 6px', display: 'flex', flexDirection: 'column', gap: 3,
-    }}>
-      <div style={{
-        display: 'flex', justifyContent: 'space-between',
-        fontSize: 12, opacity: 0.9,
-      }}>
-        <span>분해도 (펼치기)</span>
-        <span style={{
-          fontSize: 10, opacity: 0.6, fontVariantNumeric: 'tabular-nums',
-        }}>
-          {explodeFactor === 0 ? '원위치'
-            : `+${(explodeFactor * 100).toFixed(0)}%`}
+    <div style={{ padding: '4px 2px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          fontSize: 12,
+          color: C.textPrimary,
+        }}
+      >
+        <span>분해도</span>
+        <span
+          style={{
+            fontSize: 11,
+            color: explodeFactor === 0 ? C.textMuted : C.accent,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {explodeFactor === 0 ? '원위치' : `+${(explodeFactor * 100).toFixed(0)}%`}
         </span>
       </div>
       <input
@@ -527,7 +685,7 @@ function ExplodeSliderRow() {
         step={0.02}
         value={explodeFactor}
         onChange={(e) => setExplodeFactor(Number(e.target.value))}
-        style={{ width: '100%' }}
+        style={{ width: '100%', accentColor: C.accent }}
       />
     </div>
   );
@@ -549,23 +707,23 @@ function CheckRow({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '4px 6px',
-        borderRadius: 6,
+        padding: '7px 6px',
+        borderRadius: 7,
         cursor: 'pointer',
-        fontSize: 12,
-        opacity: value ? 1 : 0.55,
-        transition: 'opacity 0.15s',
+        fontSize: 12.5,
+        color: value ? C.textPrimary : C.textSecondary,
+        transition: 'color 0.15s',
       }}
     >
       <span>{label}</span>
       <div
         style={{
-          width: 28,
-          height: 16,
-          borderRadius: 8,
-          background: value ? '#88ccff' : 'rgba(255,255,255,0.15)',
+          width: 30,
+          height: 17,
+          borderRadius: 10,
+          background: value ? C.accent : 'rgba(255,255,255,0.14)',
           padding: 2,
-          transition: 'background 0.2s',
+          transition: 'background 0.18s',
           display: 'flex',
           justifyContent: value ? 'flex-end' : 'flex-start',
           flexShrink: 0,
@@ -573,10 +731,11 @@ function CheckRow({
       >
         <div
           style={{
-            width: 12,
-            height: 12,
-            borderRadius: 6,
+            width: 13,
+            height: 13,
+            borderRadius: 7,
             background: '#fff',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
           }}
         />
       </div>
@@ -590,7 +749,6 @@ function LobeRow({
   count,
   onToggle,
 }: {
-  lobe: Lobe;
   info: typeof LOBE_INFO[Lobe];
   isOn: boolean;
   count: number;
@@ -602,26 +760,36 @@ function LobeRow({
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 8,
-        padding: '4px 6px',
-        borderRadius: 6,
+        gap: 10,
+        padding: '6px 6px',
+        borderRadius: 7,
         cursor: 'pointer',
-        opacity: isOn ? 1 : 0.4,
-        transition: 'all 0.2s',
+        opacity: isOn ? 1 : 0.42,
+        transition: 'opacity 0.18s',
+      }}
+      onMouseEnter={(e) => {
+        (e.currentTarget as HTMLDivElement).style.background = 'rgba(255,255,255,0.04)';
+      }}
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLDivElement).style.background = 'transparent';
       }}
     >
       <div
         style={{
-          width: 10,
-          height: 10,
-          borderRadius: 3,
+          width: 8,
+          height: 8,
+          borderRadius: 2,
           background: info.color,
-          opacity: isOn ? 1 : 0.3,
+          opacity: isOn ? 1 : 0.4,
           flexShrink: 0,
         }}
       />
-      <span style={{ fontSize: 12, flex: 1 }}>{info.nameKo}</span>
-      <span style={{ fontSize: 10, opacity: 0.4 }}>{count}</span>
+      <span style={{ fontSize: 12.5, flex: 1, color: C.textPrimary }}>
+        {info.nameKo}
+      </span>
+      <span style={{ fontSize: 10.5, color: C.textMuted, fontVariantNumeric: 'tabular-nums' }}>
+        {count}
+      </span>
     </div>
   );
 }

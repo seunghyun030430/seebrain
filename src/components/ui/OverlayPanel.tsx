@@ -67,14 +67,10 @@ export function OverlayPanel() {
   }, [activeOverlay, overlayManifest, loadedOverlays]);
 
   return (
-    <div style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-      <div style={{
-        fontSize: 11, fontWeight: 600, textTransform: 'uppercase',
-        letterSpacing: '0.05em', color: '#888', marginBottom: 6,
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-      }}>
-        <span>오버레이</span>
-        {activeOverlay && (
+    <div>
+      {/* 헤더는 부모 탭 shell에서 제공 — 여기선 clear 액션만. */}
+      {activeOverlay && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
           <button
             onClick={() => setActiveOverlay(null)}
             style={{
@@ -82,13 +78,13 @@ export function OverlayPanel() {
               cursor: 'pointer', fontSize: 10, padding: 0,
             }}
           >
-            해제
+            오버레이 해제
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {!overlayManifest && (
-        <div style={{ fontSize: 11, opacity: 0.5 }}>로딩 중…</div>
+        <div style={{ fontSize: 11, color: 'rgba(232,236,245,0.45)' }}>로딩 중…</div>
       )}
 
       {overlayManifest && (

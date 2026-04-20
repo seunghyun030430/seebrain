@@ -45,45 +45,29 @@ export function NeurotransmitterPanel() {
   const active = highlighted ? getTransmitterById(highlighted) : undefined;
 
   return (
-    <div style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-      <div
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          color: '#888',
-          marginBottom: 6,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <span>신경전달물질</span>
-        {highlighted && (
+    <div>
+      {/* 헤더(섹션 타이틀)은 부모 탭 shell에서 제공 — 여기선 clear 액션만. */}
+      {highlighted && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
           <button
             onClick={() => setHighlighted(null)}
             style={{
-              background: 'none',
-              border: 'none',
-              color: '#ff9090',
-              cursor: 'pointer',
-              fontSize: 10,
-              padding: 0,
+              background: 'none', border: 'none', color: '#ff9090',
+              cursor: 'pointer', fontSize: 10, padding: 0,
             }}
           >
-            해제
+            선택 해제
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Caveat line — mitigates "receptor density ≠ influence" confusion */}
       <div
         style={{
-          fontSize: 10,
-          opacity: 0.5,
-          marginBottom: 8,
-          lineHeight: 1.4,
+          fontSize: 10.5,
+          color: 'rgba(232, 236, 245, 0.45)',
+          marginBottom: 10,
+          lineHeight: 1.45,
         }}
       >
         교과서 기반 curated 매핑. 정량적 PET 근거는 후속 작업 (Hansen 2022).

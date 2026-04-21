@@ -84,6 +84,9 @@ interface BrainState {
   /** 갤러리 타일(선택 노드 + 이웃 3D 미니 뷰어)의 스타일·높이. */
   galleryStyle: StyleId;
   galleryTileHeight: number;
+  /** 관계도 "허브 뷰": 선택 노드 + 이웃을 그래프 위에 3D 타일로 오버레이.
+   *  WebGL 컨텍스트 한계(≈16) 고려해 이웃은 8개로 제한. */
+  graphHubMode: boolean;
 
   // Simulation
   isSimulating: boolean;
@@ -127,6 +130,7 @@ interface BrainState {
   toggleGraphRelationType: (t: RelationType) => void;
   setGalleryStyle: (v: StyleId) => void;
   setGalleryTileHeight: (v: number) => void;
+  setGraphHubMode: (v: boolean) => void;
 }
 
 export const useBrainStore = create<BrainState>()(
@@ -164,6 +168,7 @@ export const useBrainStore = create<BrainState>()(
   graphEnabledTypes: ['synthesis', 'metabolism', 'coRelease', 'oppose', 'receptor'],
   galleryStyle: 'ball-stick',
   galleryTileHeight: 170,
+  graphHubMode: false,
 
   selectRegion: (region) => set({ selectedRegion: region }),
   setHoveredRegion: (id) => set({ hoveredRegion: id }),
@@ -251,6 +256,7 @@ export const useBrainStore = create<BrainState>()(
     }),
   setGalleryStyle: (v) => set({ galleryStyle: v }),
   setGalleryTileHeight: (v) => set({ galleryTileHeight: v }),
+  setGraphHubMode: (v) => set({ graphHubMode: v }),
   }),
   {
     name: 'seebrain-prefs',
@@ -271,6 +277,7 @@ export const useBrainStore = create<BrainState>()(
       graphEnabledTypes: state.graphEnabledTypes,
       galleryStyle: state.galleryStyle,
       galleryTileHeight: state.galleryTileHeight,
+      graphHubMode: state.graphHubMode,
     }),
     version: 1,
   },

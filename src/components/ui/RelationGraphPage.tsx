@@ -84,6 +84,8 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
 
   const [selected, setSelected] = useState<NodeDatum | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const hubMode = useBrainStore((s) => s.graphHubMode);
+  const setHubMode = useBrainStore((s) => s.setGraphHubMode);
 
   const { nodes, links } = useMemo(() => {
     const regionCount = new Map<string, number>();
@@ -237,6 +239,26 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
             flexShrink: 0,
           }}
         >
+          <button
+            onClick={() => setHubMode(!hubMode)}
+            title="선택 노드 + 이웃을 그래프 위에 3D 분자로 오버레이"
+            style={{
+              padding: '3px 10px',
+              fontSize: 10,
+              borderRadius: 12,
+              border: hubMode
+                ? '1px solid #88ccff'
+                : '1px solid rgba(255,255,255,0.12)',
+              background: hubMode
+                ? 'rgba(120,180,255,0.18)'
+                : 'transparent',
+              color: hubMode ? '#fff' : '#888',
+              cursor: 'pointer',
+              marginRight: 8,
+            }}
+          >
+            🧬 허브 뷰
+          </button>
           <span style={{ fontSize: 10, opacity: 0.45, marginRight: 4 }}>
             관계 유형
           </span>
@@ -286,6 +308,18 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
             onSelectNode={setSelected}
             selectedId={selected?.id ?? null}
           />
+
+          {/* 허브 뷰 오버레이 — 선택 노드 + 이웃 최대 9개를 3D 타일로 찍어
+              그래프 위에 띄운다. rAF로 매 프레임 타일 위치를 갱신해 팬·줌
+              ·시뮬레이션 틱을 따라가게 한다. */}
+          {hubMode && selected && (
+            <HubOverlay
+              fgRef={fgRef}
+              selectedId={selected.id}
+              allNodes={nodes}
+              onPick={(nt) => onPickTransmitter?.(nt)}
+            />
+          )}
 
           {/* 설정 패널 토글 + 3 슬라이더 */}
           <div
@@ -602,6 +636,119 @@ function GraphCanvas({
 }
 
 // ─────────────────────────────────────────────────────────────────
+
+/**
+ * 선택 노드 + 이웃(최대 8개)을 그래프 위에 3D 분자 타일로 오버레이.
+ *
+ * 왜 직접 DOM mutation이냐 — 60fps로 위치를 따라가야 하는데 React 리렌더
+ * 로는 과부하. 각 타일 wrapper에 ref를 두고 rAF 루프에서 `el.style.transform`만
+ * 바꾼다. 타일의 3Dmol 내부 상태는 자기 ref로 관리되므로 이 transform
+ * 변화에는 영향 없음.
+ *
+ * WebGL context는 브라우저당 ~16개로 제한되므로 `HUB_MAX_NEIGHBORS`로
+ * 이웃을 제한. 더 많은 이웃은 사이드 갤러리에서 확인.
+ */
+const HUB_MAX_NEIGHBORS = 8;
+
+function HubOverlay({
+  fgRef,
+  selectedId,
+  allNodes,
+  onPick,
+}: {
+  fgRef: React.MutableRefObject<
+    ForceGraphMethods<NodeDatum, LinkDatum> | undefined
+  >;
+  selectedId: string;
+  allNodes: NodeDatum[];
+  onPick?: (nt: Neurotransmitter) => void;
+}) {
+  // 타일 크기 — 작은 편이 기본. 이웃 겹침 완화.
+  const tileSize = 110;
+
+  // 허브 멤버 = 선택 노드 + 연결 이웃 중 3D 구조 있는 것만 상위 N개.
+  const hubNodes = useMemo(() => {
+    const byId = new Map(allNodes.map((n) => [n.id, n]));
+    const center = byId.get(selectedId);
+    if (!center) return [] as NodeDatum[];
+    const picked = new Set<string>([selectedId]);
+    const out: NodeDatum[] = [center];
+    for (const r of RELATIONS) {
+      if (out.length >= HUB_MAX_NEIGHBORS + 1) break;
+      const otherId =
+        r.source === selectedId ? r.target : r.target === selectedId ? r.source : null;
+      if (!otherId || picked.has(otherId)) continue;
+      const other = byId.get(otherId);
+      if (!other) continue;
+      if (!sourceFor(other.nt)) continue;
+      picked.add(otherId);
+      out.push(other);
+    }
+    return out;
+  }, [selectedId, allNodes]);
+
+  const layerRef = useRef<HTMLDivElement>(null);
+  const tileRefs = useRef(new Map<string, HTMLDivElement>());
+
+  // rAF 루프로 매 프레임 타일 transform 갱신. 팬·줌·시뮬레이션 틱에 모두
+  // 반응. React 리렌더 없이 DOM 스타일만 변경.
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const fg = fgRef.current;
+      if (fg && layerRef.current) {
+        for (const n of hubNodes) {
+          const el = tileRefs.current.get(n.id);
+          if (!el || n.x == null || n.y == null) continue;
+          const s = fg.graph2ScreenCoords(n.x, n.y);
+          el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -50%)`;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [hubNodes, fgRef]);
+
+  return (
+    <div
+      ref={layerRef}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        zIndex: 4,
+      }}
+    >
+      {hubNodes.map((n) => (
+        <div
+          key={n.id}
+          ref={(el) => {
+            if (el) tileRefs.current.set(n.id, el);
+            else tileRefs.current.delete(n.id);
+          }}
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: tileSize,
+            height: tileSize,
+            pointerEvents: 'auto',
+            willChange: 'transform',
+          }}
+        >
+          <MoleculeTile
+            nt={n.nt}
+            style="ball-stick"
+            highlighted={n.id === selectedId}
+            height={tileSize}
+            onOpen={() => onPick?.(n.nt)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function SidePanel({
   node,

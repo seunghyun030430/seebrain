@@ -83,6 +83,7 @@
 | [[receptor-family-canon|주요 수용체 패밀리]] | 반복적으로 쓰는 receptor family를 family 단위 entity와 함께 정리 |
 | [[neuron-type-canon|주요 뉴런 타입]] | SeeBrain 설명에 자주 등장하는 neuron type / peptide neuron 허브 |
 | [[adhd-pharmacology|ADHD Pharmacology]] | ADHD 약물(stimulant·atomoxetine·guanfacine)의 transporter/수용체 타깃과 PFC-striatum catecholamine 회로 |
+| [[molecule-relation-ui-stack|분자 뷰어 + 관계도 UI 스택]] | 3Dmol.js·react-force-graph-2d·React Router·Zustand persist·PubChem/RCSB 기법 정리 |
 
 생성 규칙은 [[README]] (`wiki/syntheses/README.md`).
 

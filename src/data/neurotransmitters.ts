@@ -236,6 +236,7 @@ export const NEUROTRANSMITTERS: Neurotransmitter[] = [
     receptors: ['μ-opioid'],
     summary: '운동·통증 유발 진통 ("runner\'s high")',
     pdbId: '6TUB',
+    note: '6TUB는 β-엔돌핀 amyloid 섬유 cryo-EM — PDB에 단량체 NMR/X-ray 구조가 없어 대체',
   },
   {
     id: 'dynorphin',

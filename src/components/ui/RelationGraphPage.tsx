@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { useBrainStore } from '../../stores/brain-store';
 import { MoleculeTile } from './MoleculeTile';
 import { sourceFor, type StyleId } from '../../utils/molecule-source';
+import { GRAPH_PRESETS, getPresetById } from '../../data/graph-presets';
 import {
   NEUROTRANSMITTERS,
   TRANSMITTER_CLASS_COLOR,
@@ -86,6 +87,27 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
   const [showSettings, setShowSettings] = useState(false);
   const hubMode = useBrainStore((s) => s.graphHubMode);
   const setHubMode = useBrainStore((s) => s.setGraphHubMode);
+  const activePresetId = useBrainStore((s) => s.graphPresetId);
+  const setActivePresetId = useBrainStore((s) => s.setGraphPresetId);
+
+  // 검색 점프 — 입력된 이름과 일치하는 노드로 카메라 이동 + 선택.
+  // 애니메이션 duration > 0는 엔진이 돌고 있을 때 force-graph에서 제대로
+  // 동작하지 않아(중간에 transform이 덮임) 순간 점프로 간다.
+  const jumpToNode = (n: NodeDatum) => {
+    const fg = fgRef.current;
+    if (fg && n.x != null && n.y != null) {
+      fg.centerAt(n.x, n.y, 0);
+      fg.zoom(2.2, 0);
+    }
+    setSelected(n);
+  };
+
+  const activePreset = getPresetById(activePresetId);
+  // 프리셋이 걸려 있으면 비회원 노드는 dim — Set으로 O(1) 조회.
+  const presetNodeSet = useMemo(
+    () => (activePreset ? new Set(activePreset.nodes) : null),
+    [activePreset],
+  );
 
   const { nodes, links } = useMemo(() => {
     const regionCount = new Map<string, number>();
@@ -201,7 +223,7 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
             flexShrink: 0,
           }}
         >
-          <div>
+          <div style={{ flexShrink: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>
               신경전달물질 관계도
             </div>
@@ -209,23 +231,75 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
               {nodes.length}개 전달물질 · {links.length}개 관계 (curated)
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="뇌 뷰로 돌아가기"
+          <div
             style={{
-              border: '1px solid rgba(255,255,255,0.15)',
-              background: 'rgba(255,255,255,0.06)',
-              color: '#eee',
-              padding: '5px 12px',
-              borderRadius: 6,
-              cursor: 'pointer',
-              fontSize: 11,
-              lineHeight: 1,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              flex: 1,
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
             }}
           >
-            ← 뇌 뷰
-          </button>
+            <SearchBox nodes={nodes} onPick={jumpToNode} />
+            <PresetPicker
+              activeId={activePresetId}
+              onChange={setActivePresetId}
+            />
+            <button
+              onClick={onClose}
+              aria-label="뇌 뷰로 돌아가기"
+              style={{
+                border: '1px solid rgba(255,255,255,0.15)',
+                background: 'rgba(255,255,255,0.06)',
+                color: '#eee',
+                padding: '5px 12px',
+                borderRadius: 6,
+                cursor: 'pointer',
+                fontSize: 11,
+                lineHeight: 1,
+              }}
+            >
+              ← 뇌 뷰
+            </button>
+          </div>
         </header>
+
+        {/* 활성 프리셋 요약 — 프리셋 선택 시 한 줄 설명 + 해제 */}
+        {activePreset && (
+          <div
+            style={{
+              padding: '6px 16px',
+              borderBottom: '1px solid rgba(255,255,255,0.06)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 11,
+              background: 'rgba(120,180,255,0.07)',
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ fontWeight: 600 }}>
+              {activePreset.emoji} {activePreset.nameKo}
+            </span>
+            <span style={{ opacity: 0.75, flex: 1, lineHeight: 1.5 }}>
+              {activePreset.description}
+            </span>
+            <button
+              onClick={() => setActivePresetId(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#ff9090',
+                fontSize: 10,
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              해제
+            </button>
+          </div>
+        )}
 
         {/* Type filter chips */}
         <div
@@ -305,6 +379,7 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
             data={graphData}
             nodeScale={nodeScale}
             enabledTypes={enabledTypes}
+            presetNodeSet={presetNodeSet}
             onSelectNode={setSelected}
             selectedId={selected?.id ?? null}
           />
@@ -473,6 +548,7 @@ function GraphCanvas({
   data,
   nodeScale,
   enabledTypes,
+  presetNodeSet,
   onSelectNode,
   selectedId,
 }: {
@@ -482,6 +558,7 @@ function GraphCanvas({
   data: { nodes: NodeDatum[]; links: LinkDatum[] };
   nodeScale: number;
   enabledTypes: Set<RelationType>;
+  presetNodeSet: Set<string> | null;
   onSelectNode: (n: NodeDatum | null) => void;
   selectedId: string | null;
 }) {
@@ -599,12 +676,22 @@ function GraphCanvas({
         }}
         nodeColor={(n) => {
           const base = TRANSMITTER_CLASS_COLOR[n.nt.class];
+          // 프리셋 활성 시 비회원 노드는 어둡게. 선택 하이라이트와 경합하면
+          // 프리셋 dim이 우선 — 프리셋이 맥락이고 선택은 로컬 힌트.
+          if (presetNodeSet && !presetNodeSet.has(n.id)) return `${base}1a`;
           if (!selectedId) return base;
           return highlightNodes.has(n.id) ? base : `${base}33`;
         }}
         linkVisibility={(l) => enabledTypes.has(l.type)}
         linkColor={(l) => {
           const base = RELATION_COLOR[l.type];
+          if (presetNodeSet) {
+            const s = typeof l.source === 'object' ? (l.source as NodeDatum).id : l.source;
+            const t = typeof l.target === 'object' ? (l.target as NodeDatum).id : l.target;
+            // 양 끝이 모두 프리셋 소속인 엣지만 살림.
+            if (!(presetNodeSet.has(s as string) && presetNodeSet.has(t as string)))
+              return `${base}14`;
+          }
           if (!selectedId) return base;
           return highlightLinks.has(l) ? base : `${base}22`;
         }}
@@ -629,7 +716,9 @@ function GraphCanvas({
         }}
         cooldownTicks={120}
         warmupTicks={40}
-        onEngineStop={() => fgRef.current?.zoomToFit(400, 60)}
+        // onEngineStop은 엔진이 멈출 때마다 (reheat 후·드래그 후 포함) 호출돼
+        // 사용자의 수동 줌/점프를 덮어쓴다. 초기 fit은 마운트 useEffect의
+        // 재시도 타이머가 처리하므로 여기선 안 건다.
       />
     </div>
   );
@@ -1204,6 +1293,155 @@ function SliderRow({
 /** 선분 끝점에 작은 삼각형 화살표를 그리는 헬퍼.
  *  defs/marker를 쓰지 않고 그때그때 path로 그려서 stroke 스타일(점선/색)을
  *  선과 분리해 관리한다. */
+function SearchBox({
+  nodes,
+  onPick,
+}: {
+  nodes: NodeDatum[];
+  onPick: (n: NodeDatum) => void;
+}) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const matches = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return [];
+    return nodes
+      .filter((n) => {
+        const en = n.nt.nameEn.toLowerCase();
+        const ko = n.nt.nameKo;
+        const alt = n.nt.nameAlt?.toLowerCase() ?? '';
+        return en.includes(t) || ko.includes(q.trim()) || alt.includes(t);
+      })
+      .slice(0, 8);
+  }, [q, nodes]);
+
+  // 바깥 클릭 시 드롭다운 닫기.
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
+  const pick = (n: NodeDatum) => {
+    onPick(n);
+    setQ('');
+    setOpen(false);
+  };
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative' }}>
+      <input
+        type="search"
+        value={q}
+        placeholder="전달물질 검색…"
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => q && setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && matches[0]) pick(matches[0]);
+          if (e.key === 'Escape') setOpen(false);
+        }}
+        style={{
+          width: 180,
+          padding: '5px 10px',
+          borderRadius: 6,
+          border: '1px solid rgba(255,255,255,0.15)',
+          background: 'rgba(255,255,255,0.04)',
+          color: '#eee',
+          fontSize: 11,
+          outline: 'none',
+        }}
+      />
+      {open && matches.length > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '100%',
+            left: 0,
+            right: 0,
+            marginTop: 4,
+            background: 'rgba(20,24,34,0.98)',
+            border: '1px solid rgba(255,255,255,0.12)',
+            borderRadius: 6,
+            overflow: 'hidden',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+            zIndex: 10,
+          }}
+        >
+          {matches.map((n) => (
+            <div
+              key={n.id}
+              onClick={() => pick(n)}
+              style={{
+                padding: '6px 10px',
+                fontSize: 11,
+                cursor: 'pointer',
+                display: 'flex',
+                gap: 8,
+                alignItems: 'baseline',
+              }}
+              onMouseEnter={(e) =>
+                ((e.currentTarget as HTMLDivElement).style.background =
+                  'rgba(255,255,255,0.06)')
+              }
+              onMouseLeave={(e) =>
+                ((e.currentTarget as HTMLDivElement).style.background =
+                  'transparent')
+              }
+            >
+              <span style={{ fontWeight: 600, color: '#fff' }}>
+                {n.nt.nameEn}
+              </span>
+              <span style={{ opacity: 0.55, fontSize: 10 }}>{n.nt.nameKo}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PresetPicker({
+  activeId,
+  onChange,
+}: {
+  activeId: string | null;
+  onChange: (v: string | null) => void;
+}) {
+  return (
+    <select
+      value={activeId ?? ''}
+      onChange={(e) => onChange(e.target.value || null)}
+      style={{
+        padding: '5px 10px',
+        borderRadius: 6,
+        border: '1px solid rgba(255,255,255,0.15)',
+        background: activeId
+          ? 'rgba(120,180,255,0.18)'
+          : 'rgba(255,255,255,0.04)',
+        color: '#eee',
+        fontSize: 11,
+        cursor: 'pointer',
+        outline: 'none',
+      }}
+    >
+      <option value="">— 프리셋 —</option>
+      {GRAPH_PRESETS.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.emoji} {p.nameKo}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Arrowhead({
   from,
   to,

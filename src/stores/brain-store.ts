@@ -87,6 +87,8 @@ interface BrainState {
   /** 관계도 "허브 뷰": 선택 노드 + 이웃을 그래프 위에 3D 타일로 오버레이.
    *  WebGL 컨텍스트 한계(≈16) 고려해 이웃은 8개로 제한. */
   graphHubMode: boolean;
+  /** 선택된 프리셋 id (약물·질환 하이라이트). null = 해제. */
+  graphPresetId: string | null;
 
   // Simulation
   isSimulating: boolean;
@@ -131,6 +133,7 @@ interface BrainState {
   setGalleryStyle: (v: StyleId) => void;
   setGalleryTileHeight: (v: number) => void;
   setGraphHubMode: (v: boolean) => void;
+  setGraphPresetId: (v: string | null) => void;
 }
 
 export const useBrainStore = create<BrainState>()(
@@ -169,6 +172,7 @@ export const useBrainStore = create<BrainState>()(
   galleryStyle: 'ball-stick',
   galleryTileHeight: 170,
   graphHubMode: false,
+  graphPresetId: null,
 
   selectRegion: (region) => set({ selectedRegion: region }),
   setHoveredRegion: (id) => set({ hoveredRegion: id }),
@@ -257,6 +261,7 @@ export const useBrainStore = create<BrainState>()(
   setGalleryStyle: (v) => set({ galleryStyle: v }),
   setGalleryTileHeight: (v) => set({ galleryTileHeight: v }),
   setGraphHubMode: (v) => set({ graphHubMode: v }),
+  setGraphPresetId: (v) => set({ graphPresetId: v }),
   }),
   {
     name: 'seebrain-prefs',
@@ -278,6 +283,7 @@ export const useBrainStore = create<BrainState>()(
       galleryStyle: state.galleryStyle,
       galleryTileHeight: state.galleryTileHeight,
       graphHubMode: state.graphHubMode,
+      graphPresetId: state.graphPresetId,
     }),
     version: 1,
   },

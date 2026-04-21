@@ -211,57 +211,95 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
           color: '#e8ecf5',
         }}
       >
-        {/* Header */}
+        {/* Header — 모바일은 제목줄 + 검색/프리셋줄로 2행 스택. */}
         <header
           style={{
-            padding: '12px 16px',
+            padding: isMobile ? '8px 10px' : '12px 16px',
             borderBottom: '1px solid rgba(255,255,255,0.08)',
             display: 'flex',
+            flexDirection: isMobile ? 'column' : 'row',
             justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
+            alignItems: isMobile ? 'stretch' : 'center',
+            gap: isMobile ? 6 : 12,
             flexShrink: 0,
           }}
         >
-          <div style={{ flexShrink: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>
-              신경전달물질 관계도
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: isMobile ? 12 : 14,
+                  fontWeight: 700,
+                  color: '#fff',
+                }}
+              >
+                신경전달물질 관계도
+              </div>
+              <div style={{ fontSize: 10, opacity: 0.55, marginTop: 2 }}>
+                {nodes.length}개 전달물질 · {links.length}개 관계
+              </div>
             </div>
-            <div style={{ fontSize: 10, opacity: 0.55, marginTop: 2 }}>
-              {nodes.length}개 전달물질 · {links.length}개 관계 (curated)
-            </div>
+            {isMobile && (
+              <button
+                onClick={onClose}
+                aria-label="뇌 뷰로 돌아가기"
+                style={{
+                  border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#eee',
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  lineHeight: 1,
+                  flexShrink: 0,
+                }}
+              >
+                ←
+              </button>
+            )}
           </div>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 10,
-              flex: 1,
-              justifyContent: 'flex-end',
+              gap: 8,
+              flex: isMobile ? undefined : 1,
+              justifyContent: isMobile ? 'stretch' : 'flex-end',
               flexWrap: 'wrap',
             }}
           >
-            <SearchBox nodes={nodes} onPick={jumpToNode} />
+            <SearchBox nodes={nodes} onPick={jumpToNode} fullWidth={isMobile} />
             <PresetPicker
               activeId={activePresetId}
               onChange={setActivePresetId}
+              fullWidth={isMobile}
             />
-            <button
-              onClick={onClose}
-              aria-label="뇌 뷰로 돌아가기"
-              style={{
-                border: '1px solid rgba(255,255,255,0.15)',
-                background: 'rgba(255,255,255,0.06)',
-                color: '#eee',
-                padding: '5px 12px',
-                borderRadius: 6,
-                cursor: 'pointer',
-                fontSize: 11,
-                lineHeight: 1,
-              }}
-            >
-              ← 뇌 뷰
-            </button>
+            {!isMobile && (
+              <button
+                onClick={onClose}
+                aria-label="뇌 뷰로 돌아가기"
+                style={{
+                  border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#eee',
+                  padding: '5px 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  lineHeight: 1,
+                }}
+              >
+                ← 뇌 뷰
+              </button>
+            )}
           </div>
         </header>
 
@@ -480,9 +518,10 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
               </div>
             )}
           </div>
-          {!isMobile && selected && (
+          {selected && (
             <SidePanel
               node={selected}
+              isMobile={isMobile}
               onClose={() => setSelected(null)}
               onOpenMolecule={(nt) => {
                 if (onPickTransmitter) onPickTransmitter(nt);
@@ -490,17 +529,6 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
             />
           )}
         </div>
-
-        {/* Mobile bottom sheet for selection */}
-        {isMobile && selected && (
-          <MobileBottomSheet
-            node={selected}
-            onClose={() => setSelected(null)}
-            onOpenMolecule={() => {
-              if (onPickTransmitter) onPickTransmitter(selected.nt);
-            }}
-          />
-        )}
 
         {/* Legend (class colours) */}
         <footer
@@ -841,10 +869,12 @@ function HubOverlay({
 
 function SidePanel({
   node,
+  isMobile,
   onClose,
   onOpenMolecule,
 }: {
   node: NodeDatum;
+  isMobile: boolean;
   onClose: () => void;
   onOpenMolecule: (nt: Neurotransmitter) => void;
 }) {
@@ -915,17 +945,36 @@ function SidePanel({
 
   return (
     <aside
-      style={{
-        width: 380,
-        borderLeft: '1px solid rgba(255,255,255,0.08)',
-        background: 'rgba(14,16,22,0.96)',
-        padding: '14px 16px',
-        overflowY: 'auto',
-        flexShrink: 0,
-        // 기본 글자색을 명시하지 않으면 브라우저 기본(검정)으로 떨어져서
-        // 다크 배경에서 안 보인다. 요약·연결 관계 목록 전부 이 상속에 의존.
-        color: '#e8ecf5',
-      }}
+      style={
+        isMobile
+          ? {
+              // 모바일: 화면 하단에서 올라오는 드로어. 갤러리까지 전부 스크롤.
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              maxHeight: '70vh',
+              background: 'rgba(14,16,22,0.98)',
+              borderTop: '1px solid rgba(255,255,255,0.15)',
+              borderRadius: '14px 14px 0 0',
+              padding: '12px 14px',
+              overflowY: 'auto',
+              color: '#e8ecf5',
+              zIndex: 10,
+              boxShadow: '0 -8px 24px rgba(0,0,0,0.45)',
+            }
+          : {
+              width: 380,
+              borderLeft: '1px solid rgba(255,255,255,0.08)',
+              background: 'rgba(14,16,22,0.96)',
+              padding: '14px 16px',
+              overflowY: 'auto',
+              flexShrink: 0,
+              // 기본 글자색을 명시하지 않으면 브라우저 기본(검정)으로 떨어져서
+              // 다크 배경에서 안 보인다.
+              color: '#e8ecf5',
+            }
+      }
     >
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <div>
@@ -1176,74 +1225,6 @@ const STYLE_LABEL_KO: Record<StyleId, string> = {
   cartoon: '리본',
 };
 
-function MobileBottomSheet({
-  node,
-  onClose,
-  onOpenMolecule,
-}: {
-  node: NodeDatum;
-  onClose: () => void;
-  onOpenMolecule: () => void;
-}) {
-  const color = TRANSMITTER_CLASS_COLOR[node.nt.class];
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        maxHeight: '45vh',
-        overflowY: 'auto',
-        background: 'rgba(14,16,22,0.98)',
-        borderTop: `2px solid ${color}`,
-        padding: '10px 14px 14px',
-        color: '#e8ecf5',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>{node.nt.nameEn}</div>
-          <div style={{ fontSize: 10, opacity: 0.55 }}>{node.nt.nameKo}</div>
-        </div>
-        <button
-          onClick={onClose}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#888',
-            fontSize: 14,
-            cursor: 'pointer',
-          }}
-        >
-          ✕
-        </button>
-      </div>
-      <div style={{ fontSize: 11, marginTop: 6, opacity: 0.8 }}>
-        {node.nt.summary}
-      </div>
-      {(node.nt.pubchemCid || node.nt.pdbId) && (
-        <button
-          onClick={onOpenMolecule}
-          style={{
-            marginTop: 10,
-            width: '100%',
-            padding: '6px 10px',
-            fontSize: 11,
-            borderRadius: 6,
-            border: `1px solid ${color}55`,
-            background: `${color}18`,
-            color: '#fff',
-            cursor: 'pointer',
-          }}
-        >
-          🧪 3D 분자 구조 보기
-        </button>
-      )}
-    </div>
-  );
-}
-
 function SliderRow({
   label,
   value,
@@ -1296,9 +1277,11 @@ function SliderRow({
 function SearchBox({
   nodes,
   onPick,
+  fullWidth = false,
 }: {
   nodes: NodeDatum[];
   onPick: (n: NodeDatum) => void;
+  fullWidth?: boolean;
 }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -1334,7 +1317,14 @@ function SearchBox({
   };
 
   return (
-    <div ref={wrapRef} style={{ position: 'relative' }}>
+    <div
+      ref={wrapRef}
+      style={{
+        position: 'relative',
+        flex: fullWidth ? 1 : undefined,
+        minWidth: 0,
+      }}
+    >
       <input
         type="search"
         value={q}
@@ -1349,7 +1339,7 @@ function SearchBox({
           if (e.key === 'Escape') setOpen(false);
         }}
         style={{
-          width: 180,
+          width: fullWidth ? '100%' : 180,
           padding: '5px 10px',
           borderRadius: 6,
           border: '1px solid rgba(255,255,255,0.15)',
@@ -1357,6 +1347,7 @@ function SearchBox({
           color: '#eee',
           fontSize: 11,
           outline: 'none',
+          boxSizing: 'border-box',
         }}
       />
       {open && matches.length > 0 && (
@@ -1411,9 +1402,11 @@ function SearchBox({
 function PresetPicker({
   activeId,
   onChange,
+  fullWidth = false,
 }: {
   activeId: string | null;
   onChange: (v: string | null) => void;
+  fullWidth?: boolean;
 }) {
   return (
     <select
@@ -1430,6 +1423,8 @@ function PresetPicker({
         fontSize: 11,
         cursor: 'pointer',
         outline: 'none',
+        flex: fullWidth ? 1 : undefined,
+        minWidth: 0,
       }}
     >
       <option value="">— 프리셋 —</option>

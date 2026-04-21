@@ -114,9 +114,30 @@ export function MoleculeTile({
   const classColor = TRANSMITTER_CLASS_COLOR[nt.class];
   const source = sourceFor(nt);
 
+  // 드래그로 분자를 회전하다가 손을 떼면 DOM이 click 이벤트를 발화시켜
+  // 전체화면 모달이 실수로 열린다. pointerdown 시점 좌표와 pointerup
+  // 시점의 이동거리가 임계 이상이면 click을 무시해 "실제 탭"만 onOpen으로.
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const CLICK_MAX_DRIFT_PX = 5;
+
   return (
     <div
-      onClick={onOpen}
+      onPointerDown={(e) => {
+        pointerStartRef.current = { x: e.clientX, y: e.clientY };
+      }}
+      onClick={(e) => {
+        if (!onOpen) return;
+        const s = pointerStartRef.current;
+        pointerStartRef.current = null;
+        if (
+          s &&
+          (Math.abs(e.clientX - s.x) > CLICK_MAX_DRIFT_PX ||
+            Math.abs(e.clientY - s.y) > CLICK_MAX_DRIFT_PX)
+        ) {
+          return; // drag — 회전용 mouseup, 탭이 아님
+        }
+        onOpen();
+      }}
       style={{
         position: 'relative',
         height,

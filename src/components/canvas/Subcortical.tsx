@@ -384,7 +384,10 @@ function SubcorticalMesh({
         ? 0.22
         : opacity;
     mat.opacity += (targetOpacity - mat.opacity) * 0.15;
-    mat.transparent = mat.opacity < 0.99;
+    // threshold가 켜져 있으면 셰이더가 alpha 블렌딩을 요구하므로 opacity가
+    // 1.0이어도 transparent를 유지해야 한다. 이 줄이 없으면 매 프레임
+    // transparent가 false로 되돌아가서 피질하·소뇌의 역치 페이드가 무효화됨.
+    mat.transparent = mat.opacity < 0.99 || threshold > 0.01;
   });
 
   // Build the material imperatively once per geometry so we can attach a

@@ -10,6 +10,7 @@ import {
   type Neurotransmitter,
 } from '../../data/neurotransmitters';
 import { PROJECTIONS } from '../../data/projections';
+import { useNavigate } from 'react-router-dom';
 import { MoleculeModal } from './MoleculeModal';
 
 /**
@@ -47,7 +48,7 @@ export function NeurotransmitterPanel() {
 
   // 3D 분자 뷰 모달 — row의 🧪 버튼 클릭 시 set.
   const [moleculeFor, setMoleculeFor] = useState<Neurotransmitter | null>(null);
-  const setAppView = useBrainStore((s) => s.setAppView);
+  const navigate = useNavigate();
 
   return (
     <div>
@@ -62,7 +63,7 @@ export function NeurotransmitterPanel() {
         }}
       >
         <button
-          onClick={() => setAppView('relations')}
+          onClick={() => navigate('/relations')}
           style={{
             background: 'rgba(116, 143, 252, 0.14)',
             border: '1px solid rgba(116, 143, 252, 0.45)',

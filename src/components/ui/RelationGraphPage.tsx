@@ -5,6 +5,7 @@ import ForceGraph2D, {
   type NodeObject,
 } from 'react-force-graph-2d';
 import { BRAIN_REGIONS } from '../../data/brain-regions';
+import { useNavigate } from 'react-router-dom';
 import { useBrainStore } from '../../stores/brain-store';
 import { MoleculeTile } from './MoleculeTile';
 import { sourceFor, type StyleId } from '../../utils/molecule-source';
@@ -61,8 +62,8 @@ interface Props {
 
 export function RelationGraphPage({ onPickTransmitter }: Props) {
   const isMobile = useIsMobile();
-  const setAppView = useBrainStore((s) => s.setAppView);
-  const onClose = () => setAppView('brain');
+  const navigate = useNavigate();
+  const onClose = () => navigate('/');
   const fgRef = useRef<ForceGraphMethods<NodeDatum, LinkDatum> | undefined>(
     undefined,
   );
@@ -110,28 +111,29 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
     return { nodes: nodeList, links: linkList };
   }, []);
 
-  const visibleLinks = useMemo(
-    () => links.filter((l) => enabledTypes.has(l.type)),
-    [links, enabledTypes],
-  );
-
+  // 관계 유형 필터는 graphData에서 링크를 빼지 않는다. 빼면 force-graph가
+  // 시뮬레이션을 재가열(reheat)해 노드가 매번 출렁이고, 반복하면 반발력
+  // 누적으로 노드가 계속 멀어진다. 대신 linkVisibility/linkColor를 써서
+  // 레이아웃은 그대로 두고 시각만 감춘다.
   const graphData = useMemo(
-    () => ({ nodes, links: visibleLinks }),
-    [nodes, visibleLinks],
+    () => ({ nodes, links }),
+    [nodes, links],
   );
 
-  // Fit graph on mount and after filter changes. The d3 simulation takes a
-  // couple seconds to settle; retry a few times so the camera ends up
-  // framing the final layout, not a transient one.
+  // 초기 1회 fit. 필터 토글은 레이아웃을 건드리지 않으므로 재-fit 불필요.
   useEffect(() => {
     const timers = [500, 1500, 3000].map((ms) =>
       setTimeout(() => fgRef.current?.zoomToFit(400, 60), ms),
     );
     return () => timers.forEach(clearTimeout);
-  }, [enabledTypes]);
+  }, []);
 
   // Force 파라미터 실시간 반영 — 슬라이더 조정 시 시뮬레이션을 살짝
-  // 재가열(reheat)해 새 평형으로 수렴하게 한다.
+  // 재가열(reheat)해 새 평형으로 수렴하게 한다. 노드 fx/fy를 null로 풀어
+  // 고정된 드래그 위치를 해제하는데, react-hooks/immutability는 이를
+  // "effect 밖의 값 mutate"로 경고한다 — d3-force는 설계상 이 속성을 직접
+  // mutate로 제어하므로 의도적으로 무시.
+  // eslint-disable-next-line react-hooks/immutability
   useEffect(() => {
     const fg = fgRef.current;
     if (!fg) return;
@@ -140,8 +142,20 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
     const chargeForce = fg.d3Force?.('charge') as ForceFn | undefined;
     linkForce?.distance?.(linkDistance);
     chargeForce?.strength?.(charge);
+    // 드래그 후 fx/fy로 고정된 노드는 force에 반응하지 않는다. 슬라이더
+    // 변경은 "재배치" 의사표시이므로 모든 노드의 고정을 푼 뒤 재가열.
+    // (참조: onNodeDragEnd에서 fx/fy를 채우는 로직). d3-force는 설계상
+    // 이 두 속성을 소비자가 직접 mutate하여 "pin/unpin"을 제어하므로
+    // hooks/immutability 경고는 의도적으로 무시.
+    type Fixable = { fx?: number | null; fy?: number | null };
+    for (const n of nodes as unknown as Fixable[]) {
+      // eslint-disable-next-line react-hooks/immutability
+      n.fx = null;
+      // eslint-disable-next-line react-hooks/immutability
+      n.fy = null;
+    }
     fg.d3ReheatSimulation?.();
-  }, [linkDistance, charge]);
+  }, [linkDistance, charge, nodes]);
 
   // Esc → 뇌 페이지로 복귀.
   useEffect(() => {
@@ -268,6 +282,7 @@ export function RelationGraphPage({ onPickTransmitter }: Props) {
             fgRef={fgRef}
             data={graphData}
             nodeScale={nodeScale}
+            enabledTypes={enabledTypes}
             onSelectNode={setSelected}
             selectedId={selected?.id ?? null}
           />
@@ -423,6 +438,7 @@ function GraphCanvas({
   fgRef,
   data,
   nodeScale,
+  enabledTypes,
   onSelectNode,
   selectedId,
 }: {
@@ -431,6 +447,7 @@ function GraphCanvas({
   >;
   data: { nodes: NodeDatum[]; links: LinkDatum[] };
   nodeScale: number;
+  enabledTypes: Set<RelationType>;
   onSelectNode: (n: NodeDatum | null) => void;
   selectedId: string | null;
 }) {
@@ -551,15 +568,22 @@ function GraphCanvas({
           if (!selectedId) return base;
           return highlightNodes.has(n.id) ? base : `${base}33`;
         }}
+        linkVisibility={(l) => enabledTypes.has(l.type)}
         linkColor={(l) => {
           const base = RELATION_COLOR[l.type];
           if (!selectedId) return base;
           return highlightLinks.has(l) ? base : `${base}22`;
         }}
-        linkWidth={(l) => (highlightLinks.has(l) ? 2.4 : 1)}
-        linkDirectionalArrowLength={(l) => (isDirected(l.type) ? 5 : 0)}
+        linkWidth={(l) =>
+          enabledTypes.has(l.type) ? (highlightLinks.has(l) ? 2.4 : 1) : 0
+        }
+        linkDirectionalArrowLength={(l) =>
+          enabledTypes.has(l.type) && isDirected(l.type) ? 5 : 0
+        }
         linkDirectionalArrowRelPos={0.85}
-        linkDirectionalParticles={(l) => (highlightLinks.has(l) ? 3 : 0)}
+        linkDirectionalParticles={(l) =>
+          enabledTypes.has(l.type) && highlightLinks.has(l) ? 3 : 0
+        }
         linkDirectionalParticleSpeed={0.005}
         onNodeClick={(n) => onSelectNode(n)}
         onBackgroundClick={() => onSelectNode(null)}
@@ -606,9 +630,52 @@ function SidePanel({
     return out;
   }, [node, neighbors]);
 
-  // 갤러리 스타일·크기 — 타일 스타일은 기본 ball-stick.
-  const [tileStyle, setTileStyle] = useState<StyleId>('ball-stick');
-  const [tileHeight, setTileHeight] = useState(170);
+  // 갤러리 스타일·크기 — store에 있어 세션 경계를 넘어 유지.
+  const tileStyle = useBrainStore((s) => s.galleryStyle);
+  const setTileStyle = useBrainStore((s) => s.setGalleryStyle);
+  const tileHeight = useBrainStore((s) => s.galleryTileHeight);
+  const setTileHeight = useBrainStore((s) => s.setGalleryTileHeight);
+
+  // 타일 중심 좌표 트래킹 — 타일 간 연결선을 SVG로 오버레이.
+  // 카드 DOM에 ref를 매달고 ResizeObserver가 바뀔 때만 좌표를 읽는다.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const tileRefs = useRef(new Map<string, HTMLDivElement>());
+  const [tileCenters, setTileCenters] = useState<Map<string, { x: number; y: number }>>(
+    new Map(),
+  );
+  const [gridSize, setGridSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    if (!gridRef.current) return;
+    const grid = gridRef.current;
+    const update = () => {
+      const r = grid.getBoundingClientRect();
+      setGridSize({ w: r.width, h: r.height });
+      const next = new Map<string, { x: number; y: number }>();
+      for (const [id, el] of tileRefs.current) {
+        const tr = el.getBoundingClientRect();
+        next.set(id, { x: tr.left - r.left + tr.width / 2, y: tr.top - r.top + tr.height / 2 });
+      }
+      setTileCenters(next);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(grid);
+    for (const el of tileRefs.current.values()) ro.observe(el);
+    return () => ro.disconnect();
+  }, [galleryNodes, tileHeight]);
+
+  // 갤러리에 표시된 노드 집합 내의 엣지만 그린다 — 선택 노드에서 나가는
+  // 엣지 + 이웃 노드들 사이의 2차 연결은 제외해 혼란 줄임.
+  const galleryEdges = useMemo(() => {
+    const ids = new Set(galleryNodes.map((n) => n.id));
+    return RELATIONS.filter(
+      (r) =>
+        ids.has(r.source) &&
+        ids.has(r.target) &&
+        (r.source === node.id || r.target === node.id),
+    );
+  }, [galleryNodes, node.id]);
 
   return (
     <aside
@@ -730,22 +797,80 @@ function SidePanel({
             </span>
           </div>
           <div
+            ref={gridRef}
             style={{
+              position: 'relative',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
               gap: 8,
             }}
           >
             {galleryNodes.map((nt) => (
-              <MoleculeTile
+              <div
                 key={nt.id}
-                nt={nt}
-                style={tileStyle}
-                highlighted={nt.id === node.id}
-                height={tileHeight}
-                onOpen={() => onOpenMolecule(nt)}
-              />
+                ref={(el) => {
+                  if (el) tileRefs.current.set(nt.id, el);
+                  else tileRefs.current.delete(nt.id);
+                }}
+              >
+                <MoleculeTile
+                  nt={nt}
+                  style={tileStyle}
+                  highlighted={nt.id === node.id}
+                  height={tileHeight}
+                  onOpen={() => onOpenMolecule(nt)}
+                />
+              </div>
             ))}
+            {/* 타일 중심을 잇는 연결선 오버레이 — 관계 타입 색으로 구분.
+                pointer-events:none 이라 타일 hover/click 막지 않음. */}
+            {gridSize.w > 0 && galleryEdges.length > 0 && (
+              <svg
+                width={gridSize.w}
+                height={gridSize.h}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                }}
+              >
+                {galleryEdges.map((r, i) => {
+                  const a = tileCenters.get(r.source);
+                  const b = tileCenters.get(r.target);
+                  if (!a || !b) return null;
+                  const color = RELATION_COLOR[r.type];
+                  // 화살표 머리 = 합성/대사처럼 방향성 있는 경우.
+                  const directed = isDirected(r.type);
+                  return (
+                    <g key={i}>
+                      <line
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke={color}
+                        strokeWidth={1.5}
+                        strokeOpacity={0.75}
+                        strokeDasharray={
+                          r.type === 'coRelease' || r.type === 'receptor'
+                            ? '4 3'
+                            : undefined
+                        }
+                      />
+                      {directed && (
+                        <Arrowhead
+                          from={a}
+                          to={b}
+                          color={color}
+                        />
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
           </div>
         </section>
       )}
@@ -926,6 +1051,40 @@ function SliderRow({
         style={{ width: '100%' }}
       />
     </div>
+  );
+}
+
+/** 선분 끝점에 작은 삼각형 화살표를 그리는 헬퍼.
+ *  defs/marker를 쓰지 않고 그때그때 path로 그려서 stroke 스타일(점선/색)을
+ *  선과 분리해 관리한다. */
+function Arrowhead({
+  from,
+  to,
+  color,
+}: {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  color: string;
+}) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return null;
+  const ux = dx / len;
+  const uy = dy / len;
+  // 화살표 머리는 타일 경계 직전에 찍히도록 끝점에서 약간 안쪽으로.
+  const tip = { x: to.x - ux * 10, y: to.y - uy * 10 };
+  const size = 7;
+  const px = -uy;
+  const py = ux;
+  const p1 = { x: tip.x - ux * size + px * size * 0.5, y: tip.y - uy * size + py * size * 0.5 };
+  const p2 = { x: tip.x - ux * size - px * size * 0.5, y: tip.y - uy * size - py * size * 0.5 };
+  return (
+    <path
+      d={`M ${tip.x} ${tip.y} L ${p1.x} ${p1.y} L ${p2.x} ${p2.y} Z`}
+      fill={color}
+      fillOpacity={0.9}
+    />
   );
 }
 

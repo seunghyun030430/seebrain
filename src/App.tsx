@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+} from 'react-router-dom';
 import { BrainScene } from './components/canvas/BrainScene';
 import { InfoPanel } from './components/ui/InfoPanel';
 import { ControlPanel } from './components/ui/ControlPanel';
 import { MesoOverlay } from './components/ui/MesoOverlay';
 import { DkHoverLabel } from './components/ui/DkHoverLabel';
 import { StatusBar } from './components/ui/StatusBar';
-import { RelationGraphPage } from './components/ui/RelationGraphModal';
+import { RelationGraphPage } from './components/ui/RelationGraphPage';
 import { MoleculeModal } from './components/ui/MoleculeModal';
 import { useBrainStore } from './stores/brain-store';
 import type { Lobe } from './data/brain-regions';
@@ -19,7 +26,19 @@ const ALL_LOBES: Lobe[] = [
 ];
 
 export default function App() {
-  // 최초 1회만 URL hash 복원 — 이후는 store 변경 → URL 쓰기 쪽 구독.
+  // URL 복원은 `/` 라우트 안에서만 의미 있으므로 BrainView 쪽에서 수행.
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<BrainView />} />
+        <Route path="/relations" element={<RelationsView />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function BrainView() {
   const didInitFromUrl = useRef(false);
 
   useEffect(() => {
@@ -45,8 +64,7 @@ export default function App() {
     if (patch.activeTab) s.setActiveTab(patch.activeTab);
   }, []);
 
-  // Store 변경 → URL hash 업데이트 (debounced). 모든 해당 state는 한 곳에서
-  // 구독하고 scheduleWrite가 내부적으로 200ms debounce.
+  // Store 변경 → URL hash 업데이트 (debounced).
   useEffect(() => {
     const unsub = useBrainStore.subscribe((st) => {
       if (!didInitFromUrl.current) return;
@@ -69,27 +87,7 @@ export default function App() {
     return unsub;
   }, []);
 
-  // Guard: dk synthesized region ids(`dk:L:precentral`)은 BRAIN_REGIONS에
-  // 없어 초기화에서 걸리지만, 외부 URL 복원 테스트 용도로 BRAIN_REGIONS
-  // 참조를 유지만 해둔다.
   void BRAIN_REGIONS;
-
-  const appView = useBrainStore((s) => s.appView);
-  // 관계도 노드 → 3D 분자 모달 크로스링크. MoleculeModal이 관계도 페이지
-  // 위에 portal로 뜨므로 상위에서 상태 보유.
-  const [moleculeFor, setMoleculeFor] = useState<Neurotransmitter | null>(null);
-
-  if (appView === 'relations') {
-    return (
-      <>
-        <RelationGraphPage onPickTransmitter={setMoleculeFor} />
-        <MoleculeModal
-          nt={moleculeFor}
-          onClose={() => setMoleculeFor(null)}
-        />
-      </>
-    );
-  }
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
@@ -100,5 +98,21 @@ export default function App() {
       <DkHoverLabel />
       <StatusBar />
     </div>
+  );
+}
+
+function RelationsView() {
+  // 관계도 노드 → 3D 분자 모달 크로스링크. MoleculeModal이 페이지 위에
+  // portal로 뜨므로 상위에서 상태 보유.
+  const [moleculeFor, setMoleculeFor] = useState<Neurotransmitter | null>(null);
+  useNavigate(); // react-router 초기화 확인 — 하위 컴포넌트에서 navigate 사용.
+  return (
+    <>
+      <RelationGraphPage onPickTransmitter={setMoleculeFor} />
+      <MoleculeModal
+        nt={moleculeFor}
+        onClose={() => setMoleculeFor(null)}
+      />
+    </>
   );
 }

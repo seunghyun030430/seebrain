@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { BrainRegion, Lobe } from '../data/brain-regions';
 import type { OverlayManifest, OverlayDataset } from '../utils/overlays';
 import type { RelationType } from '../data/transmitter-relations';
+import type { StyleId } from '../utils/molecule-source';
 
 export type ViewScale = 'macro' | 'meso' | 'micro';
 
@@ -73,10 +74,6 @@ interface BrainState {
   // Sidebar tab — lifted into the store so shareable URL hash can restore it.
   activeTab: 'anatomy' | 'molecules' | 'imaging' | 'scenarios';
 
-  // Top-level page — 뇌 3D 뷰 vs 신경전달물질 관계도. 분자 탭의 🔗 관계도
-  // 버튼이 'relations'로 세팅. 뒤로 가기로 'brain'으로 복귀.
-  appView: 'brain' | 'relations';
-
   // ── Relation graph settings (persisted) ─────────────────────────
   // 노드 크기 배율, 링크 거리, 반발력, 관계 유형 필터.
   // localStorage에 저장되어 세션 경계를 넘어 유지된다.
@@ -84,6 +81,9 @@ interface BrainState {
   graphLinkDistance: number;
   graphCharge: number;
   graphEnabledTypes: RelationType[];
+  /** 갤러리 타일(선택 노드 + 이웃 3D 미니 뷰어)의 스타일·높이. */
+  galleryStyle: StyleId;
+  galleryTileHeight: number;
 
   // Simulation
   isSimulating: boolean;
@@ -120,12 +120,13 @@ interface BrainState {
   setRegionActivation: (id: string, level: number) => void;
   resetActivations: () => void;
   setActiveTab: (t: 'anatomy' | 'molecules' | 'imaging' | 'scenarios') => void;
-  setAppView: (v: 'brain' | 'relations') => void;
   setGraphNodeScale: (v: number) => void;
   setGraphLinkDistance: (v: number) => void;
   setGraphCharge: (v: number) => void;
   setGraphEnabledTypes: (v: RelationType[]) => void;
   toggleGraphRelationType: (t: RelationType) => void;
+  setGalleryStyle: (v: StyleId) => void;
+  setGalleryTileHeight: (v: number) => void;
 }
 
 export const useBrainStore = create<BrainState>()(
@@ -157,11 +158,12 @@ export const useBrainStore = create<BrainState>()(
   activeScenario: null,
   regionActivations: new Map(),
   activeTab: 'anatomy',
-  appView: 'brain',
   graphNodeScale: 1.0,
   graphLinkDistance: 80,
   graphCharge: -80,
   graphEnabledTypes: ['synthesis', 'metabolism', 'coRelease', 'oppose', 'receptor'],
+  galleryStyle: 'ball-stick',
+  galleryTileHeight: 170,
 
   selectRegion: (region) => set({ selectedRegion: region }),
   setHoveredRegion: (id) => set({ hoveredRegion: id }),
@@ -234,7 +236,6 @@ export const useBrainStore = create<BrainState>()(
 
   resetActivations: () => set({ regionActivations: new Map(), isSimulating: false, activeScenario: null }),
   setActiveTab: (t) => set({ activeTab: t }),
-  setAppView: (v) => set({ appView: v }),
   setGraphNodeScale: (v) => set({ graphNodeScale: v }),
   setGraphLinkDistance: (v) => set({ graphLinkDistance: v }),
   setGraphCharge: (v) => set({ graphCharge: v }),
@@ -248,6 +249,8 @@ export const useBrainStore = create<BrainState>()(
           : [...s.graphEnabledTypes, t],
       };
     }),
+  setGalleryStyle: (v) => set({ galleryStyle: v }),
+  setGalleryTileHeight: (v) => set({ galleryTileHeight: v }),
   }),
   {
     name: 'seebrain-prefs',
@@ -266,6 +269,8 @@ export const useBrainStore = create<BrainState>()(
       graphLinkDistance: state.graphLinkDistance,
       graphCharge: state.graphCharge,
       graphEnabledTypes: state.graphEnabledTypes,
+      galleryStyle: state.galleryStyle,
+      galleryTileHeight: state.galleryTileHeight,
     }),
     version: 1,
   },

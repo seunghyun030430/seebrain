@@ -40,7 +40,7 @@ Three.js / React Three Fiber 레이어에서 `brain.glb`를 어떻게 소비해 
   <Subcortical/>                            ← Brainstorm 피질하
   {BRAIN_REGIONS.map(r =>
     <BrainRegionMesh region={r}/> )}         ← 나머지 region blob
-  <ConnectionLines/>
+  <ConnectionLines/>                         ← additive flux tube + streak
 </BrainModel>
 ```
 

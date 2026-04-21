@@ -41,7 +41,7 @@ SeeBrain render layers (macro view)
 │                         └─ primitive마다 extras.regionId로 픽킹 연결
 ├── BrainRegionMesh × N ── src/data/brain-regions.ts의 65 regions 중
 │                           실제 메쉬로 대체되지 않은 영역만 blob 렌더
-└── ConnectionLines     ── region간 연결 (기존 유지)
+└── ConnectionLines     ── region간 structural/functional flux 튜브 + streak
 ```
 
 ## 데이터 출처 체인

@@ -63,10 +63,48 @@ const SUBCORTICAL_ID_MAP = {
   'Pallidum R': 'globus_pallidus_R',
   'Accumbens L': 'nucleus_accumbens_L',
   'Accumbens R': 'nucleus_accumbens_R',
-  'Brainstem': 'pons', // best available match — pons is the bulkier segment
   'Cerebellum L': 'cerebellum_cortex_L',
   'Cerebellum R': 'cerebellum_cortex_R',
 };
+
+// Brainstorm ships brainstem as one unsplit mesh. We approximate the gross
+// longitudinal anatomy by clipping the closed surface against horizontal
+// MNI-Z slabs (scene units, mm/10) and capping the cut planes, so the
+// resulting pieces still read as solid anatomy instead of hollow shells.
+const BRAINSTEM_SEGMENTS = [
+  {
+    label: 'Diencephalon',
+    primName: 'Brainstem_Diencephalon',
+    regionId: 'diencephalon',
+    color: [0.08627450980392157, 0.6274509803921569, 0.5215686274509804],
+    minZ: -0.8,
+    maxZ: Infinity,
+  },
+  {
+    label: 'Midbrain',
+    primName: 'Brainstem_Midbrain',
+    regionId: 'midbrain',
+    color: [0.9019607843137255, 0.49411764705882355, 0.13333333333333333],
+    minZ: -1.8,
+    maxZ: -0.8,
+  },
+  {
+    label: 'Pons',
+    primName: 'Brainstem_Pons',
+    regionId: 'pons',
+    color: [0.9019607843137255, 0.49411764705882355, 0.13333333333333333],
+    minZ: -4.8,
+    maxZ: -1.8,
+  },
+  {
+    label: 'Medulla',
+    primName: 'Brainstem_Medulla',
+    regionId: 'medulla',
+    color: [0.8274509803921568, 0.32941176470588235, 0],
+    minZ: -Infinity,
+    maxZ: -4.8,
+  },
+];
 
 // ── GIfTI parser ──────────────────────────────────────────────────────────
 
@@ -281,7 +319,17 @@ function sanitizePrimName(label) {
   return label.replace(/[^\w]/g, '_');
 }
 
-function addSubcorticalPrimitive(doc, buffer, mesh, name, positions, indices, color, regionId) {
+function addSubcorticalPrimitive(
+  doc,
+  buffer,
+  mesh,
+  name,
+  positions,
+  indices,
+  color,
+  regionId,
+  structureLabel = name,
+) {
   // Face-normal smoothing — subcortical meshes get a soft organ look
   const normals = computeNormals(positions, indices);
 
@@ -309,9 +357,9 @@ function addSubcorticalPrimitive(doc, buffer, mesh, name, positions, indices, co
 
   if (regionId) {
     // Stash the region ID in extras so the viewer can hook picking events
-    prim.setExtras({ regionId, structureLabel: name });
+    prim.setExtras({ regionId, structureLabel });
   } else {
-    prim.setExtras({ structureLabel: name });
+    prim.setExtras({ structureLabel });
   }
 
   mesh.addPrimitive(prim);
@@ -325,6 +373,359 @@ function loadSubcortical() {
   // Scale MNI mm → scene units (÷10) to match the cortex
   for (let i = 0; i < vertices.length; i++) vertices[i] *= 0.1;
   return { vertices, faces, regions: json.regions };
+}
+
+function extractLocalSubmesh(vertices, faceSlice) {
+  const usedVerts = new Set(faceSlice);
+  const oldToNew = new Map();
+  const localVerts = new Float32Array(usedVerts.size * 3);
+  let ni = 0;
+  for (const old of usedVerts) {
+    oldToNew.set(old, ni);
+    localVerts[ni * 3] = vertices[old * 3];
+    localVerts[ni * 3 + 1] = vertices[old * 3 + 1];
+    localVerts[ni * 3 + 2] = vertices[old * 3 + 2];
+    ni++;
+  }
+  const localFaces = new Uint32Array(faceSlice.length);
+  for (let i = 0; i < faceSlice.length; i++) {
+    localFaces[i] = oldToNew.get(faceSlice[i]);
+  }
+  return { localVerts, localFaces };
+}
+
+const VERTEX_KEY_SCALE = 1e5;
+const CLIP_EPS = 1e-6;
+
+function quantizeCoord(value) {
+  return Math.round(value * VERTEX_KEY_SCALE);
+}
+
+function quantizeVertexKey(v) {
+  return `${quantizeCoord(v.x)},${quantizeCoord(v.y)},${quantizeCoord(v.z)}`;
+}
+
+function quantizePlanarKey(v) {
+  return `${quantizeCoord(v.x)},${quantizeCoord(v.y)}`;
+}
+
+function edgeKey(a, b) {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+function interpolateAtZ(a, b, z) {
+  const denom = b.z - a.z;
+  if (Math.abs(denom) < CLIP_EPS) {
+    return { x: a.x, y: a.y, z };
+  }
+  const t = (z - a.z) / denom;
+  return {
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z,
+  };
+}
+
+function clipPolygonByZ(polygon, z, keepAbove) {
+  if (polygon.length === 0) return { polygon: [], intersections: [] };
+
+  const inside = (v) => (
+    keepAbove ? v.z >= z - CLIP_EPS : v.z <= z + CLIP_EPS
+  );
+
+  const out = [];
+  const intersections = [];
+
+  for (let i = 0; i < polygon.length; i++) {
+    const curr = polygon[i];
+    const next = polygon[(i + 1) % polygon.length];
+    const currInside = inside(curr);
+    const nextInside = inside(next);
+
+    if (currInside && nextInside) {
+      out.push(next);
+      continue;
+    }
+
+    if (currInside && !nextInside) {
+      const hit = interpolateAtZ(curr, next, z);
+      out.push(hit);
+      intersections.push(hit);
+      continue;
+    }
+
+    if (!currInside && nextInside) {
+      const hit = interpolateAtZ(curr, next, z);
+      out.push(hit, next);
+      intersections.push(hit);
+    }
+  }
+
+  const deduped = [];
+  for (const v of out) {
+    const prev = deduped[deduped.length - 1];
+    if (
+      prev &&
+      Math.abs(prev.x - v.x) < CLIP_EPS &&
+      Math.abs(prev.y - v.y) < CLIP_EPS &&
+      Math.abs(prev.z - v.z) < CLIP_EPS
+    ) continue;
+    deduped.push(v);
+  }
+  if (deduped.length > 1) {
+    const first = deduped[0];
+    const last = deduped[deduped.length - 1];
+    if (
+      Math.abs(first.x - last.x) < CLIP_EPS &&
+      Math.abs(first.y - last.y) < CLIP_EPS &&
+      Math.abs(first.z - last.z) < CLIP_EPS
+    ) {
+      deduped.pop();
+    }
+  }
+
+  return { polygon: deduped, intersections };
+}
+
+function createMeshBuilder() {
+  const positions = [];
+  const indices = [];
+  const vertexMap = new Map();
+
+  return {
+    addVertex(vertex) {
+      const key = quantizeVertexKey(vertex);
+      const existing = vertexMap.get(key);
+      if (existing !== undefined) return existing;
+      const index = positions.length / 3;
+      positions.push(vertex.x, vertex.y, vertex.z);
+      vertexMap.set(key, index);
+      return index;
+    },
+    addTriangle(a, b, c) {
+      const ia = this.addVertex(a);
+      const ib = this.addVertex(b);
+      const ic = this.addVertex(c);
+      if (ia === ib || ib === ic || ic === ia) return;
+      indices.push(ia, ib, ic);
+    },
+    toArrays() {
+      return {
+        localVerts: Float32Array.from(positions),
+        localFaces: Uint32Array.from(indices),
+      };
+    },
+  };
+}
+
+function computeSignedVolume(positions, indices) {
+  let volume = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 3;
+    const b = indices[i + 1] * 3;
+    const c = indices[i + 2] * 3;
+    const ax = positions[a];
+    const ay = positions[a + 1];
+    const az = positions[a + 2];
+    const bx = positions[b];
+    const by = positions[b + 1];
+    const bz = positions[b + 2];
+    const cx = positions[c];
+    const cy = positions[c + 1];
+    const cz = positions[c + 2];
+    volume +=
+      ax * (by * cz - bz * cy) -
+      ay * (bx * cz - bz * cx) +
+      az * (bx * cy - by * cx);
+  }
+  return volume / 6;
+}
+
+function ensureOutwardWinding(positions, indices) {
+  if (computeSignedVolume(positions, indices) >= 0) return indices;
+  const flipped = new Uint32Array(indices.length);
+  for (let i = 0; i < indices.length; i += 3) {
+    flipped[i] = indices[i];
+    flipped[i + 1] = indices[i + 2];
+    flipped[i + 2] = indices[i + 1];
+  }
+  return flipped;
+}
+
+function buildCapLoops(capSegments, z) {
+  const points = new Map();
+  const adjacency = new Map();
+  const uniqueEdges = new Set();
+
+  for (const [aRaw, bRaw] of capSegments) {
+    const a = { x: aRaw.x, y: aRaw.y, z };
+    const b = { x: bRaw.x, y: bRaw.y, z };
+    if (
+      Math.abs(a.x - b.x) < CLIP_EPS &&
+      Math.abs(a.y - b.y) < CLIP_EPS
+    ) continue;
+
+    const aKey = quantizePlanarKey(a);
+    const bKey = quantizePlanarKey(b);
+    if (aKey === bKey) continue;
+    const eKey = edgeKey(aKey, bKey);
+    if (uniqueEdges.has(eKey)) continue;
+    uniqueEdges.add(eKey);
+
+    if (!points.has(aKey)) points.set(aKey, a);
+    if (!points.has(bKey)) points.set(bKey, b);
+    if (!adjacency.has(aKey)) adjacency.set(aKey, new Set());
+    if (!adjacency.has(bKey)) adjacency.set(bKey, new Set());
+    adjacency.get(aKey).add(bKey);
+    adjacency.get(bKey).add(aKey);
+  }
+
+  const visitedEdges = new Set();
+  const loops = [];
+
+  for (const start of adjacency.keys()) {
+    for (const next of adjacency.get(start)) {
+      const startEdge = edgeKey(start, next);
+      if (visitedEdges.has(startEdge)) continue;
+
+      const loopKeys = [start];
+      let prev = start;
+      let curr = next;
+      visitedEdges.add(startEdge);
+
+      while (curr !== start) {
+        loopKeys.push(curr);
+        const neighbors = [...adjacency.get(curr)];
+        const nextKey = neighbors.find((candidate) => candidate !== prev);
+        if (!nextKey) break;
+        const currEdge = edgeKey(curr, nextKey);
+        if (visitedEdges.has(currEdge)) break;
+        visitedEdges.add(currEdge);
+        prev = curr;
+        curr = nextKey;
+      }
+
+      if (curr === start && loopKeys.length >= 3) {
+        loops.push(loopKeys.map((key) => points.get(key)));
+      }
+    }
+  }
+
+  return loops;
+}
+
+function signedAreaXY(loop) {
+  let area = 0;
+  for (let i = 0; i < loop.length; i++) {
+    const a = loop[i];
+    const b = loop[(i + 1) % loop.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return area * 0.5;
+}
+
+function addCapFaces(builder, loops, z, normalZ) {
+  for (const loopRaw of loops) {
+    if (loopRaw.length < 3) continue;
+    const loop = loopRaw.map((p) => ({ x: p.x, y: p.y, z }));
+    const area = signedAreaXY(loop);
+    if (Math.abs(area) < CLIP_EPS) continue;
+
+    // XY에서 CCW면 +Z normal. 아래 cap은 -Z가 outward라 순서를 뒤집는다.
+    if ((normalZ > 0 && area < 0) || (normalZ < 0 && area > 0)) {
+      loop.reverse();
+    }
+
+    const center = loop.reduce(
+      (acc, p) => ({
+        x: acc.x + p.x / loop.length,
+        y: acc.y + p.y / loop.length,
+        z,
+      }),
+      { x: 0, y: 0, z },
+    );
+
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i];
+      const b = loop[(i + 1) % loop.length];
+      if (normalZ > 0) builder.addTriangle(center, a, b);
+      else builder.addTriangle(center, b, a);
+    }
+  }
+}
+
+function sliceBrainstemRegion(sub, region) {
+  const faceSlice = sub.faces.slice(region.faceStart * 3, (region.faceStart + region.faceCount) * 3);
+
+  return BRAINSTEM_SEGMENTS.map((segment) => {
+    const builder = createMeshBuilder();
+    const lowerCapSegments = [];
+    const upperCapSegments = [];
+
+    for (let i = 0; i < faceSlice.length; i += 3) {
+      let polygon = [
+        {
+          x: sub.vertices[faceSlice[i] * 3],
+          y: sub.vertices[faceSlice[i] * 3 + 1],
+          z: sub.vertices[faceSlice[i] * 3 + 2],
+        },
+        {
+          x: sub.vertices[faceSlice[i + 1] * 3],
+          y: sub.vertices[faceSlice[i + 1] * 3 + 1],
+          z: sub.vertices[faceSlice[i + 1] * 3 + 2],
+        },
+        {
+          x: sub.vertices[faceSlice[i + 2] * 3],
+          y: sub.vertices[faceSlice[i + 2] * 3 + 1],
+          z: sub.vertices[faceSlice[i + 2] * 3 + 2],
+        },
+      ];
+
+      if (Number.isFinite(segment.minZ)) {
+        const clipped = clipPolygonByZ(polygon, segment.minZ, true);
+        polygon = clipped.polygon;
+        if (clipped.intersections.length === 2) {
+          lowerCapSegments.push(clipped.intersections);
+        }
+      }
+      if (polygon.length < 3) continue;
+
+      if (Number.isFinite(segment.maxZ)) {
+        const clipped = clipPolygonByZ(polygon, segment.maxZ, false);
+        polygon = clipped.polygon;
+        if (clipped.intersections.length === 2) {
+          upperCapSegments.push(clipped.intersections);
+        }
+      }
+      if (polygon.length < 3) continue;
+
+      for (let j = 1; j < polygon.length - 1; j++) {
+        builder.addTriangle(polygon[0], polygon[j], polygon[j + 1]);
+      }
+    }
+
+    if (Number.isFinite(segment.minZ)) {
+      addCapFaces(builder, buildCapLoops(lowerCapSegments, segment.minZ), segment.minZ, -1);
+    }
+    if (Number.isFinite(segment.maxZ)) {
+      addCapFaces(builder, buildCapLoops(upperCapSegments, segment.maxZ), segment.maxZ, 1);
+    }
+
+    const built = builder.toArrays();
+    const localVerts = built.localVerts;
+    const localFaces = ensureOutwardWinding(localVerts, built.localFaces);
+    if (localFaces.length === 0) {
+      throw new Error(`Brainstem segment "${segment.label}" produced no faces.`);
+    }
+    return {
+      name: segment.label,
+      primName: segment.primName,
+      regionId: segment.regionId,
+      color: segment.color,
+      localVerts,
+      localFaces,
+    };
+  });
 }
 
 async function main() {
@@ -371,31 +772,41 @@ async function main() {
   const subcorticalMesh = doc.createMesh('Subcortical');
   const subcorticalRegions = [];
   for (const r of sub.regions) {
-    // Extract this structure's vertex + face slice.  Faces reference the
+    if (r.name === 'Brainstem') {
+      const segments = sliceBrainstemRegion(sub, r);
+      for (const segment of segments) {
+        addSubcorticalPrimitive(
+          doc, buffer, subcorticalMesh,
+          sanitizePrimName(segment.primName),
+          segment.localVerts,
+          segment.localFaces,
+          segment.color,
+          segment.regionId,
+          segment.name,
+        );
+        subcorticalRegions.push({
+          name: segment.name,
+          regionId: segment.regionId,
+          color: segment.color,
+        });
+        console.log(
+          `  ${segment.name.padEnd(20)} → ${segment.regionId.padEnd(24)} v=${segment.localVerts.length / 3}`,
+        );
+      }
+      continue;
+    }
+
+    // Extract this structure's vertex + face slice. Faces reference the
     // shared vertex buffer but we need a self-contained primitive, so
     // re-index locally.
     const faceSlice = sub.faces.slice(r.faceStart * 3, (r.faceStart + r.faceCount) * 3);
-    const usedVerts = new Set(faceSlice);
-    const oldToNew = new Map();
-    const localVerts = new Float32Array(usedVerts.size * 3);
-    let ni = 0;
-    for (const old of usedVerts) {
-      oldToNew.set(old, ni);
-      localVerts[ni * 3] = sub.vertices[old * 3];
-      localVerts[ni * 3 + 1] = sub.vertices[old * 3 + 1];
-      localVerts[ni * 3 + 2] = sub.vertices[old * 3 + 2];
-      ni++;
-    }
-    const localFaces = new Uint32Array(faceSlice.length);
-    for (let i = 0; i < faceSlice.length; i++) {
-      localFaces[i] = oldToNew.get(faceSlice[i]);
-    }
+    const { localVerts, localFaces } = extractLocalSubmesh(sub.vertices, faceSlice);
 
     const primName = sanitizePrimName(r.name);
     const regionId = SUBCORTICAL_ID_MAP[r.name] ?? null;
     addSubcorticalPrimitive(
       doc, buffer, subcorticalMesh,
-      primName, localVerts, localFaces, r.color, regionId,
+      primName, localVerts, localFaces, r.color, regionId, r.name,
     );
     subcorticalRegions.push({
       name: r.name,

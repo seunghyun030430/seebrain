@@ -1,7 +1,7 @@
 ---
 type: entity
 aka: [ICBM152, ICBM152_2023b, Brainstorm ASEG, Brainstorm default anatomy]
-updated: 2026-04-17
+updated: 2026-04-21
 tags: [template, subcortical, atlas]
 ---
 
@@ -52,7 +52,7 @@ Atlas[2] : MATLAB struct array
 |---|---|---|---|
 | Accumbens L/R | 722 / 854 | (1.00, 0.65, 0.00) | (none) |
 | Amygdala L/R | 1498 / 1532 | (0.40, 1.00, 1.00) | amygdala_L/R |
-| Brainstem (미분할, 중뇌+교뇌+연수) | 9996 | (0.47, 0.62, 0.69) | pons (대표) |
+| Brainstem (원본은 미분할) | 9996 | (0.47, 0.62, 0.69) | build 단계에서 `diencephalon / midbrain / pons / medulla` 근사 분할 |
 | Caudate L/R | 3284 / 3456 | (0.48, 0.73, 0.86) | caudate_L/R |
 | Cerebellum L/R | 17878 / 18114 | (0.90, 0.58, 0.13) | cerebellum_cortex_L/R |
 | Hippocampus L/R | 4138 / 4028 | (0.86, 0.85, 0.08) | hippocampus_L/R |
@@ -62,7 +62,10 @@ Atlas[2] : MATLAB struct array
 
 매핑은 `scripts/gifti-to-glb.mjs`의 `SUBCORTICAL_ID_MAP`.
 
-**주의**: Brainstem은 한 덩어리. SeeBrain의 기존 data는 pons/medulla/sup_colliculus/inf_colliculus/...로 세분화돼 있지만, 이 mesh는 하나이므로 `BRAINSTEM_REGION_IDS` (Subcortical.tsx) 전체를 procedural blob suppress 처리. 한 Brainstem mesh에 여러 region ID를 매핑하려면 raycaster에서 좌표로 영역 추정 필요 — 미구현.
+**주의**:
+- Brainstorm 원본 brainstem은 여전히 **한 덩어리**다.
+- SeeBrain은 `scripts/gifti-to-glb.mjs`에서 **MNI Z slab clipping + cap** (`-0.8 / -1.8 / -4.8`, scene units = mm/10)으로 gross segment를 근사 분할해 `diencephalon / midbrain / pons / medulla` primitive를 만든다.
+- 즉, **새 atlas를 도입한 게 아니라 coarse anatomical approximation** 이다. colliculus·PAG·LC 같은 세부 핵 분리는 여전히 별도 mesh가 없다.
 
 ## 좌표 변환
 

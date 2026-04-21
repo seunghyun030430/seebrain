@@ -16,13 +16,15 @@ type BrainGLTF = GLTF & { scene: THREE.Group };
  * BrainRegionMesh blobs for these should be suppressed.
  */
 /**
- * The Brainstorm `Brainstem` mesh is a single volume covering midbrain,
- * pons, medulla, and all their sub-nuclei.  Suppress every brainstem-lobe
- * region blob so we don't overlay a disco-ball of tiny spheres on top of
- * the real mesh.  (Spinal cord regions are also suppressed — they lie
- * below the brain and are not part of the 3D atlas.)
+ * Brainstorm ships one coarse brainstem mesh, and the build pipeline now
+ * slices it into diencephalon / midbrain / pons / medulla approximations.
+ * We still suppress the finer brainstem nuclei blobs so the gross anatomy
+ * mesh stays readable instead of turning into a disco-ball of spheres.
+ * (Spinal cord regions are also suppressed — they lie below the brain and
+ * are not part of the 3D atlas.)
  */
 const BRAINSTEM_REGION_IDS = [
+  'midbrain',
   'pons', 'medulla',
   'sup_colliculus', 'inf_colliculus', 'red_nucleus', 'pag',
   'tectum', 'tegmentum', 'cerebral_peduncle',
@@ -37,6 +39,7 @@ export const SUBCORTICAL_REAL_MESH_IDS = new Set<string>([
   'putamen_L', 'putamen_R',
   'globus_pallidus_L', 'globus_pallidus_R',
   'nucleus_accumbens_L', 'nucleus_accumbens_R',
+  'diencephalon',
   // The cerebellum tessellation is the full cerebellar surface, including
   // the vermis (the central worm-shaped ridge) and deep nuclei. Suppress
   // the procedural blobs for every cerebellar region so we don't poke a
@@ -327,6 +330,11 @@ function SubcorticalMesh({
   const region = piece.regionId
     ? BRAIN_REGIONS.find((r) => r.id === piece.regionId)
     : undefined;
+  const isBrainstemGrossSegment =
+    piece.regionId === 'diencephalon' ||
+    piece.regionId === 'midbrain' ||
+    piece.regionId === 'pons' ||
+    piece.regionId === 'medulla';
 
   // Lobe visibility gate. Pieces without a `regionId` default to subcortical
   // so the "피질하 구조" lobe toggle still applies. In practice every
@@ -400,16 +408,15 @@ function SubcorticalMesh({
       color: piece.color,
       emissive: piece.color,
       emissiveIntensity: 0.12,
-      roughness: 0.55,
+      roughness: isBrainstemGrossSegment ? 0.78 : 0.55,
       metalness: 0.02,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.55,
+      // 절단된 뇌간 조각은 약간의 winding/조명 각도 차이에도 속이 빈 shell처럼
+      // 읽히기 쉬워서, 양면 렌더 + 매트 표면으로 "실체감"을 우선한다.
+      clearcoat: isBrainstemGrossSegment ? 0.04 : 0.25,
+      clearcoatRoughness: isBrainstemGrossSegment ? 0.9 : 0.55,
       transparent: false,
       opacity: 1.0,
-      // Triangle winding is fixed at build time (extract-subcortical.py
-      // swaps face indices so Three.js sees CCW outward-facing tris), so
-      // FrontSide culling works correctly.
-      side: THREE.FrontSide,
+      side: isBrainstemGrossSegment ? THREE.DoubleSide : THREE.FrontSide,
     });
 
     mat.userData.uVoxelTex = { value: null as THREE.Data3DTexture | null };
@@ -552,7 +559,7 @@ function SubcorticalMesh({
     };
 
     return mat;
-  }, [piece.color]);
+  }, [isBrainstemGrossSegment, piece.color]);
 
   // Keep the material's base diffuse in sync with the anatomical piece
   // colour. The shader handles overlay-driven recolouring per-fragment.

@@ -1156,6 +1156,27 @@ export const BRAIN_REGIONS: BrainRegion[] = [
     defaultActivity: 0.5,
   },
   {
+    id: 'diencephalon',
+    nameEn: 'Diencephalon',
+    nameKo: '간뇌',
+    abbreviation: 'Die',
+    lobe: 'subcortical',
+    hemisphere: 'C',
+    position: [0.0, -3.0, -0.4],
+    size: [2.4, 1.4, 0.9],
+    color: '#16a085',
+    functions: ['시상·시상하부 주변 통합', '자율신경-내분비 브리지', '각성 상태 전환'],
+    brodmannAreas: [],
+    connections: [
+      { targetId: 'thalamus_L', tractName: 'diencephalic continuity', strength: 0.8, type: 'structural' },
+      { targetId: 'hypothalamus', tractName: 'hypothalamic continuity', strength: 0.85, type: 'structural' },
+      { targetId: 'midbrain', tractName: 'rostral brainstem', strength: 0.8, type: 'structural' },
+    ],
+    neurotransmitters: ['glutamate', 'GABA', 'dopamine'],
+    neuronDensity: 18,
+    defaultActivity: 0.35,
+  },
+  {
     id: 'hypothalamus',
     nameEn: 'Hypothalamus',
     nameKo: '시상하부',
@@ -1196,6 +1217,27 @@ export const BRAIN_REGIONS: BrainRegion[] = [
   // ============================================================
   // BRAINSTEM
   // ============================================================
+  {
+    id: 'midbrain',
+    nameEn: 'Midbrain',
+    nameKo: '중뇌',
+    abbreviation: 'MB',
+    lobe: 'brainstem',
+    hemisphere: 'C',
+    position: [0.1, -3.0, -1.3],
+    size: [3.4, 1.8, 1.1],
+    color: '#e67e22',
+    functions: ['상행·하행 경로 중계', '각성 유지', '시청각 반사와 운동 조율'],
+    brodmannAreas: [],
+    connections: [
+      { targetId: 'diencephalon', tractName: 'diencephalic continuity', strength: 0.8, type: 'structural' },
+      { targetId: 'pons', tractName: 'brainstem', strength: 0.85, type: 'structural' },
+      { targetId: 'tegmentum', tractName: 'midbrain tegmentum', strength: 0.9, type: 'structural' },
+    ],
+    neurotransmitters: ['dopamine', 'glutamate', 'GABA', 'serotonin'],
+    neuronDensity: 16,
+    defaultActivity: 0.35,
+  },
   {
     id: 'sup_colliculus',
     nameEn: 'Superior Colliculus',

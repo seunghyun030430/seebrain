@@ -2,6 +2,26 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-04-21] implement | ConnectionLines를 flux 스트림 디자인으로 리뉴얼
+
+**발단**: 사용자 요청 — "뇌해부도에서 신경연결을 선속 flux 디자인으로 바꿔줘". 기존 `ConnectionLines`는 얇은 `LineBasicMaterial` 곡선 + 작은 구형 입자 스트림 조합이라 연결의 방향감은 있었지만, 실제 neural flux나 tract-like 에너지 흐름보다는 디버그 오버레이에 가까운 인상.
+
+**수행**:
+1. [`src/components/canvas/ConnectionLines.tsx`](../src/components/canvas/ConnectionLines.tsx) 전면 교체
+2. 연결선 본체를 `TubeGeometry + ShaderMaterial` 기반의 **이중 발광 튜브**로 변경
+   - 외곽 aura: 낮은 opacity + 강한 fresnel rim
+   - 내부 core: 더 빠른 band scale + 높은 brightness
+3. fragment shader에서 `uv.x`를 따라 반복 pulse 두 겹 + carrier wave를 흘려 보내, 정적인 선 대신 **축 방향 flux 밴드**가 이동하도록 구성
+4. 기존 구형 particle은 tangent 정렬된 instanced streak로 교체. structural은 cyan, functional은 amber 계열로 분리하고 activation이 있을수록 반경·밝기·속도를 살짝 증폭
+5. `depthTest=false` + additive blending 유지로 xray cortex에서도 연결이 묻히지 않게 함
+6. 검증:
+   - `pnpm exec tsc -b --noEmit` ✅
+   - `pnpm exec eslint src/components/canvas/ConnectionLines.tsx` ✅
+   - Playwright로 macro 선택 상태(전전두피질)에서 flux 가시성 확인 ✅
+   - 같은 세션에서 marker 더블클릭으로 meso 진입 회귀 확인 ✅
+
+**결과**: 시상/편도체/해마/전대상피질 연결이 기존 "선 + 점"보다 더 살아 있는 tract/energy-stream처럼 읽힌다. meso 모드에서는 `BrainModel`이 언마운트되므로 기능적 충돌 없음도 함께 확인.
+
 ## [2026-04-21] ingest | VIP 엔티티 3종 대폭 확장
 
 **발단**: 사용자 요청 — "VIP에 대해 조사해서 위키에 자세히 정리". 기존 [[vip]]·[[vip-receptor]]·[[vip-interneuron]] 3 페이지가 모두 ~30–40줄의 얇은 stub 수준. peptide의 두 핵심 축(피질 disinhibition + SCN circadian)과 VPAC1/VPAC2 이중성, 2025 최신 subtype × subtype 회로 연구가 반영되지 않음.
@@ -849,6 +869,53 @@ Wiki v2 schema 점진 마이그레이션 wave 2. 처음 12개(legacy confidence)
 - v2 frontmatter 적용: 25 / 124 페이지 (20%)
 - legacy confidence 잔존: 0 (이전 wave에서 모두 정리됨)
 - 다음 wiki-lint 실행 시 entity migration 후보가 surface될 것
+
+## [2026-04-21] feat | subcortex gross split — 간뇌 / 중뇌 / 교뇌 / 연수 분리
+
+**발단**: 사용자 "지금 subcortex의 간뇌/연수 등이 분리가 안되어있는데 분리해줘" — 기존 SeeBrain은 Brainstorm 원본 `Brainstem` primitive 1개를 사실상 `pons` 대표값으로만 매핑하고 있어, 간뇌·중뇌·연수의 gross anatomy가 한 덩어리로 보였다.
+
+**핵심 수정**:
+- `scripts/gifti-to-glb.mjs`
+  - Brainstorm 원본 `Brainstem` mesh를 build 단계에서 **MNI Z slab clipping + cap** 으로 절개
+  - cut: `-0.8 / -1.8 / -4.8` (scene units = mm/10)
+  - 결과 primitive: `Diencephalon`, `Midbrain`, `Pons`, `Medulla`
+- `src/data/brain-regions.ts`
+  - coarse mesh에 대응하는 authored region `diencephalon`, `midbrain` 추가
+  - 기존 `pons`, `medulla`는 real mesh에 계속 매핑
+- `src/components/canvas/Subcortical.tsx`
+  - real-mesh suppress 세트에 `diencephalon`, `midbrain` 추가
+  - brainstem nuclei blob suppress 규칙은 유지해서 gross mesh 가독성 보존
+- `public/meshes/brain.glb`, `public/meshes/atlas.json` 재생성
+
+**검증**:
+- `node scripts/gifti-to-glb.mjs` 성공
+- 산출물 크기: `brain.glb` **7.50MB** (<8MB gate 통과)
+- `pnpm exec tsc -b --noEmit` 통과
+- `pnpm lint`는 실패했지만 **기존 코드베이스의 React hook lint 오류들** 때문이며, 이번 변경 영역의 신규 오류는 아님
+- Playwright 시각 검증:
+  - macro: `Diencephalon / Midbrain / Pons / Medulla` 라벨이 독립 primitive로 노출됨
+  - meso: `prefrontal_L` 강제 진입으로 meso overlay/단면 렌더 정상 확인 (이번 변경 회귀 없음)
+
+**해부학적 범위**:
+- 이 분리는 **원본 atlas upgrade가 아니라 SeeBrain build-stage approximation** 이다.
+- thalamus는 별도 원본 mesh가 있으므로 그대로 유지
+- hypothalamus·colliculus·PAG·LC 등 finer nucleus는 여전히 개별 gross mesh가 없다
+
+## [2026-04-21] fix | subcortex split cut-face hollow/transparent look
+
+**발단**: 직후 사용자 피드백 "지금 분리된 단면이 투명하게 보여서 시각적으로 안좋은데" — 첫 구현은 brainstem face를 segment별로 centroid 분류만 해서, 각 조각의 절단면이 열린 shell로 남아 내부가 비쳐 보였다.
+
+**수정**:
+- `scripts/gifti-to-glb.mjs`
+  - centroid assign 방식 제거
+  - 각 segment를 **horizontal slab clipping** 으로 재구성
+  - 절단 plane의 intersection segment를 모아 **cap face** 생성
+- 결과적으로 `diencephalon / midbrain / pons / medulla`가 모두 **닫힌 mesh**가 되어 단면이 고체처럼 보이게 수정
+
+**검증**:
+- `node scripts/gifti-to-glb.mjs` 성공
+- `brain.glb` 크기 `7.52MB`로 여전히 `<8MB`
+- Playwright macro 시각 확인: split cut face의 hollow/translucent 인상 해소
 
 ## [2026-04-20] research+ingest | PET landscape 2024-2026 — 12 sources
 

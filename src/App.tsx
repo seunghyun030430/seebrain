@@ -1,13 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrainScene } from './components/canvas/BrainScene';
 import { InfoPanel } from './components/ui/InfoPanel';
 import { ControlPanel } from './components/ui/ControlPanel';
 import { MesoOverlay } from './components/ui/MesoOverlay';
 import { DkHoverLabel } from './components/ui/DkHoverLabel';
 import { StatusBar } from './components/ui/StatusBar';
+import { RelationGraphPage } from './components/ui/RelationGraphModal';
+import { MoleculeModal } from './components/ui/MoleculeModal';
 import { useBrainStore } from './stores/brain-store';
 import type { Lobe } from './data/brain-regions';
 import { BRAIN_REGIONS } from './data/brain-regions';
+import type { Neurotransmitter } from './data/neurotransmitters';
 import { readInitialFromUrl, scheduleWrite } from './utils/share-url';
 
 const ALL_LOBES: Lobe[] = [
@@ -70,6 +73,23 @@ export default function App() {
   // 없어 초기화에서 걸리지만, 외부 URL 복원 테스트 용도로 BRAIN_REGIONS
   // 참조를 유지만 해둔다.
   void BRAIN_REGIONS;
+
+  const appView = useBrainStore((s) => s.appView);
+  // 관계도 노드 → 3D 분자 모달 크로스링크. MoleculeModal이 관계도 페이지
+  // 위에 portal로 뜨므로 상위에서 상태 보유.
+  const [moleculeFor, setMoleculeFor] = useState<Neurotransmitter | null>(null);
+
+  if (appView === 'relations') {
+    return (
+      <>
+        <RelationGraphPage onPickTransmitter={setMoleculeFor} />
+        <MoleculeModal
+          nt={moleculeFor}
+          onClose={() => setMoleculeFor(null)}
+        />
+      </>
+    );
+  }
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>

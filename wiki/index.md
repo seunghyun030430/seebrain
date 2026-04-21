@@ -66,6 +66,7 @@
 | [[002-coordinate-convention|D002 · Coordinate Convention]] | MNI direct 채택, `camera.up=[0,0,1]` 이유 |
 | [[003-vertex-color-packing|D003 · Vertex Color Packing]] | COLOR_0.rgb=DK color, .a=sulc depth. 샤더에서 shade 곱하기 |
 | [[004-compression-plan|D004 · Compression Plan]] | Meshopt 채택 계획 (아직 미실행) |
+| [[005-molecule-viewer-3dmol|D005 · Molecule Viewer]] | 3Dmol.js 채택 — 소분자 SDF + 펩타이드 PDB fallback |
 
 ## Syntheses (교차 분석)
 

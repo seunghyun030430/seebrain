@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type { BrainRegion, Lobe } from '../data/brain-regions';
 import type { OverlayManifest, OverlayDataset } from '../utils/overlays';
+import type { RelationType } from '../data/transmitter-relations';
 
 export type ViewScale = 'macro' | 'meso' | 'micro';
 
@@ -71,6 +73,18 @@ interface BrainState {
   // Sidebar tab — lifted into the store so shareable URL hash can restore it.
   activeTab: 'anatomy' | 'molecules' | 'imaging' | 'scenarios';
 
+  // Top-level page — 뇌 3D 뷰 vs 신경전달물질 관계도. 분자 탭의 🔗 관계도
+  // 버튼이 'relations'로 세팅. 뒤로 가기로 'brain'으로 복귀.
+  appView: 'brain' | 'relations';
+
+  // ── Relation graph settings (persisted) ─────────────────────────
+  // 노드 크기 배율, 링크 거리, 반발력, 관계 유형 필터.
+  // localStorage에 저장되어 세션 경계를 넘어 유지된다.
+  graphNodeScale: number;
+  graphLinkDistance: number;
+  graphCharge: number;
+  graphEnabledTypes: RelationType[];
+
   // Simulation
   isSimulating: boolean;
   simulationSpeed: number;
@@ -106,9 +120,17 @@ interface BrainState {
   setRegionActivation: (id: string, level: number) => void;
   resetActivations: () => void;
   setActiveTab: (t: 'anatomy' | 'molecules' | 'imaging' | 'scenarios') => void;
+  setAppView: (v: 'brain' | 'relations') => void;
+  setGraphNodeScale: (v: number) => void;
+  setGraphLinkDistance: (v: number) => void;
+  setGraphCharge: (v: number) => void;
+  setGraphEnabledTypes: (v: RelationType[]) => void;
+  toggleGraphRelationType: (t: RelationType) => void;
 }
 
-export const useBrainStore = create<BrainState>((set) => ({
+export const useBrainStore = create<BrainState>()(
+  persist(
+    (set) => ({
   selectedRegion: null,
   hoveredRegion: null,
   dkAtlas: null,
@@ -135,6 +157,11 @@ export const useBrainStore = create<BrainState>((set) => ({
   activeScenario: null,
   regionActivations: new Map(),
   activeTab: 'anatomy',
+  appView: 'brain',
+  graphNodeScale: 1.0,
+  graphLinkDistance: 80,
+  graphCharge: -80,
+  graphEnabledTypes: ['synthesis', 'metabolism', 'coRelease', 'oppose', 'receptor'],
 
   selectRegion: (region) => set({ selectedRegion: region }),
   setHoveredRegion: (id) => set({ hoveredRegion: id }),
@@ -207,4 +234,39 @@ export const useBrainStore = create<BrainState>((set) => ({
 
   resetActivations: () => set({ regionActivations: new Map(), isSimulating: false, activeScenario: null }),
   setActiveTab: (t) => set({ activeTab: t }),
-}));
+  setAppView: (v) => set({ appView: v }),
+  setGraphNodeScale: (v) => set({ graphNodeScale: v }),
+  setGraphLinkDistance: (v) => set({ graphLinkDistance: v }),
+  setGraphCharge: (v) => set({ graphCharge: v }),
+  setGraphEnabledTypes: (v) => set({ graphEnabledTypes: v }),
+  toggleGraphRelationType: (t) =>
+    set((s) => {
+      const has = s.graphEnabledTypes.includes(t);
+      return {
+        graphEnabledTypes: has
+          ? s.graphEnabledTypes.filter((x) => x !== t)
+          : [...s.graphEnabledTypes, t],
+      };
+    }),
+  }),
+  {
+    name: 'seebrain-prefs',
+    storage: createJSONStorage(() => localStorage),
+    // 런타임/대용량 상태(선택, 오버레이, 활성화맵)는 보존하지 않는다 —
+    // Set/Map은 JSON 직렬화 깨지고 세션 넘어 의미도 없다. 사용자 설정만.
+    partialize: (state) => ({
+      cortexMode: state.cortexMode,
+      showWhiteMatter: state.showWhiteMatter,
+      showRegionMarkers: state.showRegionMarkers,
+      showConnections: state.showConnections,
+      showLabels: state.showLabels,
+      explodeFactor: state.explodeFactor,
+      activeTab: state.activeTab,
+      graphNodeScale: state.graphNodeScale,
+      graphLinkDistance: state.graphLinkDistance,
+      graphCharge: state.graphCharge,
+      graphEnabledTypes: state.graphEnabledTypes,
+    }),
+    version: 1,
+  },
+));

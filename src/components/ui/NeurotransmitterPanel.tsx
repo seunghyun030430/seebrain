@@ -10,6 +10,7 @@ import {
   type Neurotransmitter,
 } from '../../data/neurotransmitters';
 import { PROJECTIONS } from '../../data/projections';
+import { MoleculeModal } from './MoleculeModal';
 
 /**
  * Inline panel that slots into ControlPanel under the anatomy tree.
@@ -44,22 +45,52 @@ export function NeurotransmitterPanel() {
 
   const active = highlighted ? getTransmitterById(highlighted) : undefined;
 
+  // 3D 분자 뷰 모달 — row의 🧪 버튼 클릭 시 set.
+  const [moleculeFor, setMoleculeFor] = useState<Neurotransmitter | null>(null);
+  const setAppView = useBrainStore((s) => s.setAppView);
+
   return (
     <div>
-      {/* 헤더(섹션 타이틀)은 부모 탭 shell에서 제공 — 여기선 clear 액션만. */}
-      {highlighted && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+      {/* 헤더(섹션 타이틀)은 부모 탭 shell에서 제공 — 여기선 관계도 + clear 액션. */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 6,
+          gap: 8,
+        }}
+      >
+        <button
+          onClick={() => setAppView('relations')}
+          style={{
+            background: 'rgba(116, 143, 252, 0.14)',
+            border: '1px solid rgba(116, 143, 252, 0.45)',
+            color: '#fff',
+            cursor: 'pointer',
+            fontSize: 10,
+            padding: '3px 10px',
+            borderRadius: 5,
+          }}
+        >
+          🔗 관계도
+        </button>
+        {highlighted && (
           <button
             onClick={() => setHighlighted(null)}
             style={{
-              background: 'none', border: 'none', color: '#ff9090',
-              cursor: 'pointer', fontSize: 10, padding: 0,
+              background: 'none',
+              border: 'none',
+              color: '#ff9090',
+              cursor: 'pointer',
+              fontSize: 10,
+              padding: 0,
             }}
           >
             선택 해제
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Caveat line — mitigates "receptor density ≠ influence" confusion */}
       <div
@@ -74,7 +105,13 @@ export function NeurotransmitterPanel() {
       </div>
 
       {/* Active transmitter summary */}
-      {active && <ActiveSummary nt={active} count={regionCount.get(active.id) ?? 0} />}
+      {active && (
+        <ActiveSummary
+          nt={active}
+          count={regionCount.get(active.id) ?? 0}
+          onOpenMolecule={() => setMoleculeFor(active)}
+        />
+      )}
 
       {/* Class-grouped list */}
       {TRANSMITTER_CLASS_ORDER.map((cls) => {
@@ -114,6 +151,7 @@ export function NeurotransmitterPanel() {
                     onClick={() =>
                       setHighlighted(highlighted === nt.id ? null : nt.id)
                     }
+                    onOpenMolecule={() => setMoleculeFor(nt)}
                   />
                 ))}
               </div>
@@ -121,6 +159,8 @@ export function NeurotransmitterPanel() {
           </div>
         );
       })}
+
+      <MoleculeModal nt={moleculeFor} onClose={() => setMoleculeFor(null)} />
     </div>
   );
 }
@@ -130,11 +170,13 @@ function TransmitterRow({
   count,
   active,
   onClick,
+  onOpenMolecule,
 }: {
   nt: Neurotransmitter;
   count: number;
   active: boolean;
   onClick: () => void;
+  onOpenMolecule: () => void;
 }) {
   const color = TRANSMITTER_CLASS_COLOR[nt.class];
   const hasRegions = count > 0;
@@ -187,6 +229,33 @@ function TransmitterRow({
         <span style={{ fontWeight: 600 }}>{nt.nameEn}</span>
         <span style={{ opacity: 0.7, fontSize: 10.5 }}>{nt.nameKo}</span>
       </span>
+      {(nt.pubchemCid || nt.pdbId) && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenMolecule();
+          }}
+          title="3D 분자 구조 보기"
+          aria-label="3D 분자 구조"
+          style={{
+            border: 'none',
+            background: 'transparent',
+            padding: '0 4px',
+            fontSize: 12,
+            cursor: 'pointer',
+            opacity: 0.55,
+            color: '#ddd',
+          }}
+          onMouseEnter={(e) => {
+            (e.currentTarget as HTMLButtonElement).style.opacity = '1';
+          }}
+          onMouseLeave={(e) => {
+            (e.currentTarget as HTMLButtonElement).style.opacity = '0.55';
+          }}
+        >
+          🧪
+        </button>
+      )}
       <span
         style={{
           fontSize: 10,
@@ -200,7 +269,15 @@ function TransmitterRow({
   );
 }
 
-function ActiveSummary({ nt, count }: { nt: Neurotransmitter; count: number }) {
+function ActiveSummary({
+  nt,
+  count,
+  onOpenMolecule,
+}: {
+  nt: Neurotransmitter;
+  count: number;
+  onOpenMolecule: () => void;
+}) {
   const color = TRANSMITTER_CLASS_COLOR[nt.class];
   const paths = PROJECTIONS.filter((p) => p.transmitter === nt.id);
   return (
@@ -236,9 +313,37 @@ function ActiveSummary({ nt, count }: { nt: Neurotransmitter; count: number }) {
       >
         {nt.summary}
       </div>
-      <div style={{ display: 'flex', gap: 8, fontSize: 10, opacity: 0.6 }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: 8,
+          fontSize: 10,
+          opacity: 0.6,
+          alignItems: 'center',
+        }}
+      >
         <span>🔵 신호: {signLabel(nt.sign)}</span>
         <span>📍 {count}개 region</span>
+        {(nt.pubchemCid || nt.pdbId) && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenMolecule();
+            }}
+            style={{
+              marginLeft: 'auto',
+              border: `1px solid ${color}55`,
+              background: `${color}18`,
+              color: '#fff',
+              fontSize: 10,
+              padding: '2px 8px',
+              borderRadius: 4,
+              cursor: 'pointer',
+            }}
+          >
+            🧪 3D 구조
+          </button>
+        )}
       </div>
       {nt.sources.length > 0 && (
         <div style={{ fontSize: 10, opacity: 0.6, marginTop: 4 }}>

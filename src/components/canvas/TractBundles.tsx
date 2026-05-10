@@ -168,6 +168,7 @@ export function TractBundles() {
   const tractBundleVisibility = useBrainStore((s) => s.tractBundleVisibility);
   const selectedRegionId = useBrainStore((s) => s.selectedRegion?.id ?? null);
   const highlightedBundleId = useBrainStore((s) => s.highlightedBundleId);
+  const hoveredBundleId = useBrainStore((s) => s.hoveredBundleId);
   const lowPoly = useLowPoly();
   const [bundles, setBundles] = useState<ParsedBundle[] | null>(null);
   const [manifest, setManifest] = useState<TractsManifest | null>(null);
@@ -284,11 +285,15 @@ export function TractBundles() {
       const visible = tractBundleVisibility[s.id] ?? true;
       const dimmed = hasHighlight && !hotSet.has(s.id);
       const isHot = hasHighlight && hotSet.has(s.id);
+      const isHovered = hoveredBundleId === s.id;
       s.object.visible = visible;
       // alpha blend 로 바뀌면서 값 재조정.  default 0.32, dim 0.05, hot 0.7.
-      s.material.opacity = dimmed ? 0.05 : isHot ? 0.7 : 0.32;
+      // hover 는 기본값과 hot 사이로 가볍게 부각 — 다른 번들은 그대로.
+      let op = isHot ? 0.7 : dimmed ? 0.05 : 0.32;
+      if (isHovered && !isHot) op = Math.max(op, 0.55);
+      s.material.opacity = op;
     }
-  }, [segments, tractBundleVisibility, hasHighlight, hotSet]);
+  }, [segments, tractBundleVisibility, hasHighlight, hotSet, hoveredBundleId]);
   /* eslint-enable react-hooks/immutability */
 
   if (!showTracts || !segments) return null;
@@ -301,19 +306,24 @@ export function TractBundles() {
       {showLabels && (() => {
         // 라벨 표시 정책 (12 번들이 모두 켜진 비강조 모드에선 화면 중앙이
         // 라벨로 도배되므로 자동 stagger):
-        //   - 강조 모드 → 부각된 번들만
+        //   - 강조 모드 → 부각된 번들 (+ 호버 중이면 호버 번들도)
         //   - 비강조 모드 + 보이는 번들 ≤ 2 → 모두 (사용자가 좁혀놓은 상태)
-        //   - 비강조 모드 + 보이는 번들 > 2 → 모두 숨김 (혼잡 방지)
+        //   - 비강조 모드 + > 2 → 호버 중인 번들만 (마우스 프리뷰)
         const visibleCount = segments.filter(
           (s) => tractBundleVisibility[s.id] ?? true,
         ).length;
         const showInIdle = !hasHighlight && visibleCount <= 2;
-        if (!hasHighlight && !showInIdle) return null;
         return segments.map((s) => {
           const visible = tractBundleVisibility[s.id] ?? true;
           if (!visible) return null;
           const isHot = hasHighlight && hotSet.has(s.id);
-          if (hasHighlight && !isHot) return null;
+          const isHovered = hoveredBundleId === s.id;
+          // 표시 결정 — hot 이거나 hover 중이거나 idle ≤2 모드일 때만.
+          if (hasHighlight) {
+            if (!isHot && !isHovered) return null;
+          } else {
+            if (!showInIdle && !isHovered) return null;
+          }
           const def = TRACT_BUNDLE_BY_ID[s.id];
           if (!def) return null;
           const swatch = `rgb(${Math.round(def.color[0] * 255)}, ${Math.round(def.color[1] * 255)}, ${Math.round(def.color[2] * 255)})`;
@@ -325,7 +335,7 @@ export function TractBundles() {
               nameEn={def.nameEn}
               nameKo={def.nameKo}
               abbreviation={def.id}
-              emphasized={isHot}
+              emphasized={isHot || isHovered}
               distanceFactor={20}
             />
           );

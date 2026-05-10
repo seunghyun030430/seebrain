@@ -427,6 +427,7 @@ function AnatomyTab() {
     toggleTractBundle,
     highlightedBundleId,
     setHighlightedBundle,
+    setHoveredBundle,
   } = useBrainStore();
 
   return (
@@ -467,7 +468,10 @@ function AnatomyTab() {
                     key={b.id}
                     // 라벨 영역 클릭 → 포커스 토글 (관련 region 강조).
                     // 가시성 토글은 우측 점 컨트롤로 분리.
+                    // 마우스 hover → 라벨 잠깐 프리뷰 (focus 까진 가지 않음).
                     onClick={() => setHighlightedBundle(focused ? null : b.id)}
+                    onMouseEnter={() => setHoveredBundle(b.id)}
+                    onMouseLeave={() => setHoveredBundle(null)}
                     style={{
                       display: 'flex',
                       alignItems: 'center',

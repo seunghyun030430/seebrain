@@ -1,18 +1,20 @@
 ---
 type: decision
 id: D002
-status: accepted
+status: amended
 date: 2026-04-17
-updated: 2026-04-17
-last_confirmed: 2026-04-20
-confidence: 0.97
-sources_count: 2
+updated: 2026-05-11
+last_confirmed: 2026-05-11
+confidence: 0.92
+sources_count: 3
 sources:
   - "[[coordinate-systems]]"
   - "[[overview]]"
+  - "[[hcp1065-tractography]]"
 relations:
   uses:
     - "[[coordinate-systems]]"
+    - "[[hcp1065-tractography]]"
 tags: [coordinates, mni, decision]
 ---
 
@@ -79,3 +81,51 @@ Three.js의 "up" vector를 Z로 강제:
 
 - [[coordinate-systems|Coordinate Systems]]
 - [[render-architecture|Render Architecture]]
+
+---
+
+## 보정 (2026-05-11) — fsaverage6 = MNI305, MNI152 자산은 affine 으로 합치기
+
+원래 결정문은 **"전체가 MNI152 RAS"** 라고 단언했지만 실제로는 그렇지 않다.
+
+### 진짜 좌표계
+
+| 자산 | 실제 frame | 출처 |
+|---|---|---|
+| `public/meshes/brain.glb` cortex pial/white | **MNI305 / fsaverage6 RAS** | FreeSurfer fsaverage6 GIfTI 그대로 (`gifti-to-glb.mjs`, MM_TO_SCENE=1/10 만 적용) |
+| `data/brain-regions.ts` region 좌표 | "MNI152" 라벨로 작성됐지만 실 사용은 cortex frame 과 매칭 — fsaverage RAS 와 거의 호환 | 직접 큐레이션 |
+| `public/meshes/atlas.json` (DK 36) | fsaverage6 vertex 인덱스 기반 | parse-annot.mjs |
+| HCP1065 tractography (`tracts.bin`) | **ICBM 2009a Nonlinear Asymmetric (= MNI152)** | Yeh 2022 |
+
+### 왜 이렇게 됐나
+
+1. CLAUDE.md 와 본 결정문이 fsaverage6 RAS 와 MNI152 RAS 를 동일한 것으로 본다는 이유: **차이가 ~1-2mm 평행이동 + 미세 회전 수준**이라 procedural blob marker 단계에선 안 보였다. `decisions/002` 작성 당시엔 cortex 외곽이 부드럽고 region marker 도 둥글어서 mismatch 가 시각적으로 드러나지 않음.
+
+2. HCP1065 tractography 가 들어오면서 길게 뻗는 streamline (특히 IFOF·ILF) 의 끝점이 cortex 앞·옆 경계를 살짝 넘어가는 현상이 등장 → 시스템적 offset 이 시각화됨.
+
+### 적용한 보정
+
+`scripts/trk-to-tracts.mjs` 의 streamline 변환 단계에 **MNI152 → MNI305** affine 을 적용 (Eickhoff/Lancaster 2007 의 inverse). 평행이동 ≈ Y −1.55mm, Z −1.17mm + 미세 회전.  결과적으로 fiber 좌표는 fsaverage frame 으로 맞춰 들어와 cortex 와 정합.
+
+```
+M(MNI305 → MNI152) = [[ 0.9975, -0.0073,  0.0176, -0.0429],
+                       [ 0.0146,  1.0009, -0.0024,  1.5496],
+                       [-0.0130, -0.0093,  0.9971,  1.1840]]
+```
+
+### 향후 외부 자산을 들일 때 체크리스트
+
+| 자산 출처 | frame | 어떻게 합칠 것인가 |
+|---|---|---|
+| FreeSurfer fsaverage 계열 (.annot, GIfTI) | MNI305 | 그대로 |
+| BIDS / fMRIPrep 결과물 (`*_space-MNI152NLin2009cAsym`) | MNI152 ICBM 2009a | 변환 단계에서 MNI152→MNI305 affine 적용 |
+| MNI152 ICBM 2009c (HCP) | 거의 동일 (≤1mm) | affine 적용 (위와 같음) |
+| Talairach 1988 / SPM normalized "MNI" | 종종 MNI305 또는 모호 | 출처 명시·case-by-case |
+
+**원칙**: cortex(fsaverage6) 가 reference frame 이다. 외부 자산이 다른 frame 이면 **들이는 단계에서** affine 으로 정합한 뒤 저장. 런타임에는 모든 자산이 같은 frame 이라고 간주.
+
+### 영향
+
+- **CLAUDE.md** 의 "MNI152 direct" 표현은 엄밀하지 않으니 신규 컨트리뷰터에게 설명 시 fsaverage RAS 가 truth 임을 강조할 것
+- 본 보정은 [[hcp1065-tractography|HCP1065 Tractography Atlas]] 페이지에 반영
+

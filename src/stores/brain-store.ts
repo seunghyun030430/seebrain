@@ -80,6 +80,10 @@ interface BrainState {
    *  우선되어 해당 번들만 부각, 다른 번들은 dim, 관련 region 마커도 글로우.
    *  null = 포커스 해제. 같은 번들 다시 클릭하면 토글로 해제. */
   highlightedBundleId: string | null;
+  /** 패널에서 번들 row 위에 마우스를 올린 동안의 가벼운 프리뷰 상태.
+   *  hover = 라벨만 잠깐 표시 + 살짝 두꺼워지는 정도 (focus 처럼 다른
+   *  번들을 dim 시키진 않는다).  highlightedBundleId 와 별개. */
+  hoveredBundleId: string | null;
 
   // Sidebar tab — lifted into the store so shareable URL hash can restore it.
   activeTab: 'anatomy' | 'molecules' | 'imaging' | 'scenarios';
@@ -133,6 +137,7 @@ interface BrainState {
   toggleTractBundle: (id: string) => void;
   setAllTractBundles: (visible: boolean) => void;
   setHighlightedBundle: (id: string | null) => void;
+  setHoveredBundle: (id: string | null) => void;
   setSimulating: (value: boolean) => void;
   setSimulationSpeed: (speed: number) => void;
   setActiveScenario: (scenario: string | null) => void;
@@ -177,6 +182,7 @@ export const useBrainStore = create<BrainState>()(
   showTracts: false,
   tractBundleVisibility: {},
   highlightedBundleId: null,
+  hoveredBundleId: null,
   isSimulating: false,
   simulationSpeed: 1,
   activeScenario: null,
@@ -265,6 +271,8 @@ export const useBrainStore = create<BrainState>()(
   }),
   setHighlightedBundle: (id) =>
     set((s) => (s.highlightedBundleId === id ? s : { highlightedBundleId: id })),
+  setHoveredBundle: (id) =>
+    set((s) => (s.hoveredBundleId === id ? s : { hoveredBundleId: id })),
   setSimulating: (value) => set({ isSimulating: value }),
   setSimulationSpeed: (speed) => set({ simulationSpeed: speed }),
   setActiveScenario: (scenario) => set({ activeScenario: scenario }),

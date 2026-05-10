@@ -2,6 +2,25 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-05-11] amend | D002 좌표 컨벤션 정정 — fsaverage6 = MNI305
+
+기존 [[002-coordinate-convention|D002]] 가 "전체가 MNI152 RAS" 로 단언했지만 실제로는 cortex GLB 가 fsaverage6 (FreeSurfer MNI305 / Talairach) 다.  procedural blob 시절엔 ~1-2mm 차이가 안 보이다가 HCP1065 tractography 의 길게 뻗는 streamline 끝점이 cortex 경계를 넘으면서 시각화됨.
+
+**조치**:
+1. [[002-coordinate-convention|D002]] status: accepted → amended.  보정 섹션 추가 — 자산별 실제 frame 매트릭스, 외부 자산 ingest 체크리스트.
+2. [scripts/trk-to-tracts.mjs](../scripts/trk-to-tracts.mjs) 가 이미 Eickhoff inverse (MNI152 → MNI305) 적용 중 (전 커밋).  이번 amendment 는 그 결정의 documentation.
+3. 향후 BIDS/fMRIPrep 처럼 MNI152 native 자산을 들일 땐 동일 affine 적용 — fsaverage frame 이 reference 임을 원칙으로 굳힘.
+
+## [2026-05-11] implement | 번들 hover preview (라벨만 잠깐 노출)
+
+12 번들이 모두 켜진 비강조 모드에서 라벨이 모두 사라진 게 너무 단호해서, 사용자가 패널에서 마우스를 올리는 동안만 해당 번들의 라벨이 뜨도록 가벼운 인터랙션을 추가.
+
+**변경**:
+- store: `hoveredBundleId`, `setHoveredBundle` 신규 (런타임 only)
+- ControlPanel row: `onMouseEnter/onMouseLeave` → `setHoveredBundle`
+- TractBundles: 라벨 정책에 hover 조건 추가 — focus 가 없어도 hover 중인 번들 라벨은 표시.  opacity 도 hover 시 0.32 → 0.55 로 살짝 부각 (다른 번들은 그대로 — focus 처럼 dim 시키지 않음).
+- emphasized 플래그도 hot 또는 hover 시 활성
+
 ## [2026-05-11] implement | 번들 라벨 + 양방향 bundle↔region 강조
 
 **발단**: [[hcp1065-tractography]] 12 번들 시각화의 후속 — (1) 번들 자체에도 region 처럼 한글/영문 라벨, (2) 패널에서 번들 클릭 → 관련 region 글로우 (지금까지는 region→bundle 단방향).

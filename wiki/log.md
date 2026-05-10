@@ -2,6 +2,100 @@
 
 시간순 이벤트. Append-only. 파싱을 위해 `## [YYYY-MM-DD] <type> | <제목>` 형식 유지.
 
+## [2026-05-11] implement | 번들 라벨 + 양방향 bundle↔region 강조
+
+**발단**: [[hcp1065-tractography]] 12 번들 시각화의 후속 — (1) 번들 자체에도 region 처럼 한글/영문 라벨, (2) 패널에서 번들 클릭 → 관련 region 글로우 (지금까지는 region→bundle 단방향).
+
+**변경**:
+
+1. **번들 centroid + 라벨** ([`src/components/canvas/TractBundles.tsx`](../src/components/canvas/TractBundles.tsx))
+   - parser 가 streamline 평균 위치를 `centroid: THREE.Vector3` 로 저장 (bbox center 보다 fiber 분포에 가까운 위치)
+   - 기존 region 라벨용 [`FacingLabel`](../src/components/canvas/FacingLabel.tsx) 재사용 — 카메라 facing fade + 영문/한글/약어 동일 포맷
+   - 라벨 표시 정책: `showLabels` 마스터 토글 + 번들 visibility 둘 다 켜진 경우에만, 강조 모드에선 부각된 번들만 → 화면 혼잡 방지
+   - 부각된 번들은 `emphasized` 로 두꺼운 테두리 + 글로우
+
+2. **`highlightedBundleId` 양방향 강조** ([`src/stores/brain-store.ts`](../src/stores/brain-store.ts), [`src/data/tract-bundles.ts`](../src/data/tract-bundles.ts))
+   - 신규 store state + `setHighlightedBundle` action (persist 안 함, 런타임 only)
+   - 우선순위: `highlightedBundleId` > region 선택 → 둘 다 있으면 번들 포커스가 이김
+   - `regionsForBundle(bundleId)` 헬퍼 — `bundlesForRegion` 의 역방향 lookup
+   - [`BrainRegionMesh`](../src/components/canvas/BrainRegionMesh.tsx) 가 `highlightedBundleId` 구독 → 해당 번들의 `associatedRegionIds` 에 포함된 region 마커는 transmitter 강조와 비슷한 톤으로 펄스 (cortical blob 도 평소엔 숨지만 여기선 켜짐)
+   - 번들 패널 row 의 클릭 영역 분리: 라벨/스왓치 영역 클릭 → 포커스 토글, 우측 점 클릭 → 가시성 토글 (`stopPropagation`). 포커스 시 row 배경에 swatch 색 22 alpha 틴트 + swatch 글로우 박스섀도.
+
+**검증** (Claude Preview MCP):
+- Broca 선택 시 AF/FAT/EMC 3개 라벨만 표시, 다른 번들 dim, region 마커는 region 선택 자체로 구동
+- UF row 클릭 시: UF 라벨만 표시, 다른 11 번들 opacity 0.04, amygdala/hippocampus/entorhinal/parahippocampal/it 마커가 글로우 (UF associatedRegionIds 와 정확히 일치)
+- 같은 row 다시 클릭 → 포커스 해제 (null)
+- 우측 점 클릭은 가시성만 토글, 포커스에 영향 없음
+
+**디버깅 메모**: 클릭이 안 먹는 줄 알았는데 fiber 검사로 store state 가 정상 갱신됨을 확인. 실제로는 동작했고 inline style 의 inline 비교가 같은 객체 재사용으로 보였던 것 — hot reload 후 발생.
+
+## [2026-05-11] refactor | Tractography fat lines 업그레이드 + 번들 12개로 확장
+
+**목적**: 어제 도입된 [[hcp1065-tractography]] PoC 의 후속 — (1) 1px GL line 으로 그려져 retina 디스플레이에서 사라지는 문제 해결, (2) 번들 카탈로그 7→12, (3) 누락 의존성 영구 설치.
+
+**변경**:
+
+1. **`THREE.LineSegments` → `LineSegments2`** ([`src/components/canvas/TractBundles.tsx`](../src/components/canvas/TractBundles.tsx))
+   - three/examples 의 `LineSegments2` + `LineSegmentsGeometry` + `LineMaterial` 사용. screen-space px 두께 (`linewidth: 1.5`).
+   - `mat.resolution` uniform 을 `useThree(s => s.size)` 로 추적해 캔버스 리사이즈 시 갱신.
+   - selection / visibility 변경 시 객체 재생성 대신 `material.opacity` / `object.visible` in-place 갱신 (geometry 재할당은 5MB+ 자산에서 비용 큼). lint 에서 `react-hooks/immutability` 경고 → 의도적 mutation 이라 disable comment 로 표시.
+
+2. **번들 7 → 12** ([`scripts/trk-to-tracts.mjs`](../scripts/trk-to-tracts.mjs), [`src/data/tract-bundles.ts`](../src/data/tract-bundles.ts))
+   - 추가: AC (전교련, unilateral), MdLF (중종다발), FAT (전두사상다발), EMC (극단외피), VOF (수직후두다발)
+   - tracts.bin: 3.70 → 6.31 MB. brain.glb 의 8MB 가드라인은 별개 자산이라 무관, 다만 모바일 로딩 시간 모니터 필요.
+   - region 매핑 추가 — 예: FAT 는 `sma_L`/`broca_L`/`premotor_L`, EMC 는 ventral language pathway (broca↔wernicke↔sts↔it), VOF 는 occipital dorsal-ventral (v1~v4 + fusiform).
+
+3. **`@vercel/analytics` 영구 설치** (pnpm-lock.yaml)
+   - 어제 `npm install --no-save` 로 임시 복구했던 PoC 차단 이슈를 정식 해결. `pnpm install` (cached pnpm@10.12.4 사용 — corepack 네트워크 이슈 회피).
+   - 관련 entity: [[hcp1065-tractography]] 가 의존하는 dev workflow 에는 영향 없음, 단지 main.tsx 에서 import 가 미해결되던 문제 해소.
+
+**시각 검증** (Claude Preview MCP, dev server):
+- 12 번들 모두 가시. 새 번들 식별:
+  - FAT: SMA→IFG 거의 수직으로 떨어지는 자홍색 시트 (Broca 선택 시 같이 부각)
+  - VOF: 후두엽에서 dorsal↔ventral 짧은 vertical fibers (cyan)
+  - EMC: ventral language path. AF 와 비슷한 궤적이지만 더 ventral
+  - AC: 좌우 측두엽 잇는 작은 X자 commissure
+  - MdLF: 측두-두정 ventral
+- LineSegments2 효과 확실 — 1px → 1.5px 시각적 두께. 같은 번들 수에서 가독성 ↑
+- Broca 선택 시 AF + FAT + EMC 3개가 부각, 나머지 9개 dim → 새 매핑 정확.
+
+**비용 메모**: 번들 추가는 converter 의 `BUNDLES` 배열 + tract-bundles.ts 한 줄씩이면 끝. 다만 streamline 다운샘플 1.5k cap 그대로 유지 — 12 × 1.5k ≈ 18k 라인 (각 32 포인트 → 31 segment 펼치면 ≈ 558k 정점). LineSegments2 는 quad 인스턴스라 정점 수 ×4. 모바일 GPU 부담 모니터 필요.
+
+## [2026-05-10] implement | HCP1065 백질 섬유다발(tractography) 시각화 도입
+
+**발단**: 사용자 요청 — 심장 fiber tracking 사진을 보여주며 "축삭다발 실제 섬유다발을 그래픽에 담고 싶은데 사용 가능한 소스 찾아줘". 옵션 4종 (HCP1065 / XTRACT / TractoInferno / Fiber Data Hub) 중 [[hcp1065-tractography|HCP1065 (Yeh 2022)]] 선택 — MNI152 정렬, streamline 포맷, 번들 분리 배포, CC BY-SA 4.0 모두 SeeBrain 톤과 정합.
+
+**수행** (3 phase):
+
+1. **PoC** (CST + AF 2개 번들):
+   - [`scripts/trk-to-tracts.mjs`](../scripts/trk-to-tracts.mjs) — TRK 파서 + 다운샘플 + 32-point 리샘플 + 커스텀 binary `tracts.bin` writer
+   - [`src/components/canvas/TractBundles.tsx`](../src/components/canvas/TractBundles.tsx) — 번들별 `THREE.LineSegments`, tangent 방향 절대값을 RGB 컬러로 (X=red, Y=green, Z=blue 트랙토그래피 표준)
+   - 마스터 토글 추가 (`showTracts`, ControlPanel "신경섬유다발 (HCP1065)")
+
+2. **확장** (5개 번들 추가): IFOF, ILF, UF, SLF (1+2+3 머지), CC (commissural). converter 의 `BUNDLES` 배열에 `merge`/`unilateral` 옵션 추가. tracts.bin 1.03MB → 3.70MB (가드라인 8MB 안에 충분).
+
+3. **번들 ↔ 영역 매핑**: [`src/data/tract-bundles.ts`](../src/data/tract-bundles.ts) 신규 — 각 번들의 `associatedRegionIds`. region 선택 시 관련 번들은 opacity 0.85, 무관 번들은 0.04로 dim. 예: Broca 선택 → AF만 부각, 다른 6개는 거의 사라짐. (CC는 의도적으로 빈 매핑 — 거의 모든 영역과 연결되므로 selection-driven 강조에서 제외.)
+
+**좌표 정합 메모**: TRK 의 streamline 포인트는 voxel-corner mm space (`voxel_size × voxel_index`). RAS/MNI 로 가려면 `vox_to_ras / voxel_size` affine 적용. Converter 가 처리. 그 후 SeeBrain 의 mm/10 scene unit 으로 스케일.
+
+**파이프 단점**:
+- 번들마다 streamline 수가 천차만별 (CST 8k vs AF 38k vs SLF 51k). stride-based stratified sampling 으로 균일하게 1.4k 정도로 컷 — visual quality vs file size tradeoff.
+- LineSegments + additive blending 으로 "투명 글로우" 룩, 개별 streamline 굵기 조절 불가. 향후 fat lines (Line2 / 인스턴스 튜브) 로 업그레이드 여지.
+
+**버그 1건 디버깅**: 첫 시도에서 `RangeError: start offset of Uint32Array should be a multiple of 4`. 원인: 번들 이름("CST"=3 bytes, "AF"=2 bytes)이 4-byte aligned 가 아니라 뒤따르는 Uint32 view 가 깨짐. converter 가 name 을 4-byte 패딩하도록 수정, parser 는 trailing zero 제거.
+
+**환경 잡사항**:
+- pnpm corepack network 막혀서 `./node_modules/.bin/tsc` / `eslint` 직접 호출
+- `@vercel/analytics` 미설치 (df954a2 머지 후 누락) — `npm install --no-save` 로 임시 복구. 별도 작업으로 영구 설치 필요
+- `.claude/launch.json` 에 `autoPort: true` + `--port ${PORT} --strictPort` 추가 (포트 충돌 자동 fallback)
+
+**검증** (Claude Preview MCP):
+- 모든 7개 번들 가시 — CST 가 internal capsule (시상-피각 사이) 통과, AF 가 측두↔전두 호, CC 가 hemispheres 가로지름. 해부학적 정확.
+- per-bundle 토글: CST 끄면 lineCount 7→6 즉시 반영
+- region 선택: Broca → opacity [AF=0.85, 나머지=0.04]. 시각적으로 다른 번들이 거의 사라짐.
+
+**결과**: 7 번들, 12 brain region 카테고리와 매핑, MNI 정합, 3.7MB 자산, 모든 토글 동작.
+
 ## [2026-04-21] implement | ConnectionLines를 flux 스트림 디자인으로 리뉴얼
 
 **발단**: 사용자 요청 — "뇌해부도에서 신경연결을 선속 flux 디자인으로 바꿔줘". 기존 `ConnectionLines`는 얇은 `LineBasicMaterial` 곡선 + 작은 구형 입자 스트림 조합이라 연결의 방향감은 있었지만, 실제 neural flux나 tract-like 에너지 흐름보다는 디버그 오버레이에 가까운 인상.

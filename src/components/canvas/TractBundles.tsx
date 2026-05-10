@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { useBrainStore } from '../../stores/brain-store';
+import { bundlesForRegion, TRACT_BUNDLE_BY_ID } from '../../data/tract-bundles';
+import { FacingLabel } from './FacingLabel';
+
+/**
+ * White-matter fiber bundles from the HCP1065 population-averaged
+ * tractography atlas (Yeh 2022 — ICBM 2009a Nonlinear Asymmetric / MNI152).
+ * Streamlines are pre-baked into /meshes/tracts.bin by `scripts/trk-to-tracts.mjs`,
+ * already in scene units (mm/10).
+ *
+ * Rendering: per bundle, a `LineSegments2` (three/examples) with per-vertex
+ * direction-based RGB colour — the standard tractography convention where
+ * |X|=red (left↔right commissural fibers), |Y|=green (anterior↔posterior),
+ * |Z|=blue (superior↔inferior projections).
+ *
+ * Why LineSegments2 over THREE.LineSegments: the latter draws 1px-wide GL
+ * lines (most platforms ignore linewidth), so on retina displays fibers vanish
+ * into single-pixel hairlines.  LineSegments2 instances quads for each
+ * segment with a screen-space width via LineMaterial — readable on mobile
+ * and 4K alike.  Resolution uniform must track canvas size.
+ */
+
+interface BundleMeta {
+  id: string;
+  nameKo: string;
+  nameEn: string;
+  color: [number, number, number];
+  numStreamlines: number;
+  numPoints: number;
+}
+interface TractsManifest {
+  bundles: BundleMeta[];
+}
+
+interface ParsedBundle {
+  id: string;
+  positions: Float32Array;     // line-segment vertex pairs, scene units
+  colors: Float32Array;        // RGB per vertex
+  fallbackColor: THREE.Color;  // bundle's atlas-assigned color (unused for now)
+  centroid: THREE.Vector3;     // 평균 정점 위치 — 라벨 / 카메라 포커스용
+}
+
+const TRCT_MAGIC = 0x54435254; // 'TRCT' (LE)
+
+function parseTracts(buf: ArrayBuffer): ParsedBundle[] {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== TRCT_MAGIC) throw new Error('bad TRCT magic');
+  const version = dv.getUint32(4, true);
+  if (version !== 1) throw new Error(`unsupported TRCT version ${version}`);
+  const numBundles = dv.getUint32(8, true);
+
+  const bundles: ParsedBundle[] = [];
+  let p = 12;
+  const td = new TextDecoder();
+
+  // Pass 1: read bundle table
+  type BundleHeader = {
+    id: string;
+    color: [number, number, number];
+    numStreamlines: number;
+    numPoints: number;
+    lengthsOff: number;
+    pointsOff: number;
+  };
+  const headers: BundleHeader[] = [];
+  for (let i = 0; i < numBundles; i++) {
+    const nameLen = dv.getUint32(p, true); p += 4;
+    // Names are 4-byte padded for ArrayBuffer alignment (see writer); strip
+    // trailing zero bytes.
+    let nameEnd = p + nameLen;
+    while (nameEnd > p && new Uint8Array(buf, nameEnd - 1, 1)[0] === 0) nameEnd--;
+    const id = td.decode(new Uint8Array(buf, p, nameEnd - p));
+    p += nameLen;
+    const r = dv.getFloat32(p, true); p += 4;
+    const g = dv.getFloat32(p, true); p += 4;
+    const b = dv.getFloat32(p, true); p += 4;
+    const numStreamlines = dv.getUint32(p, true); p += 4;
+    const numPoints = dv.getUint32(p, true); p += 4;
+    const lengthsOff = dv.getUint32(p, true); p += 4;
+    const pointsOff = dv.getUint32(p, true); p += 4;
+    headers.push({ id, color: [r, g, b], numStreamlines, numPoints, lengthsOff, pointsOff });
+  }
+
+  // Pass 2: build LineSegments arrays per bundle.  For each polyline of N
+  // points we emit (N-1) segments = 2*(N-1) vertices.
+  for (const h of headers) {
+    const lengths = new Uint32Array(buf, h.lengthsOff, h.numStreamlines);
+    const points = new Float32Array(buf, h.pointsOff, h.numPoints * 3);
+
+    let totalSegVerts = 0;
+    for (let i = 0; i < h.numStreamlines; i++) totalSegVerts += (lengths[i] - 1) * 2;
+
+    const positions = new Float32Array(totalSegVerts * 3);
+    const colors = new Float32Array(totalSegVerts * 3);
+
+    let ptCursor = 0;
+    let segCursor = 0;
+    for (let i = 0; i < h.numStreamlines; i++) {
+      const n = lengths[i];
+      for (let k = 0; k < n - 1; k++) {
+        const ax = points[(ptCursor + k) * 3];
+        const ay = points[(ptCursor + k) * 3 + 1];
+        const az = points[(ptCursor + k) * 3 + 2];
+        const bx = points[(ptCursor + k + 1) * 3];
+        const by = points[(ptCursor + k + 1) * 3 + 1];
+        const bz = points[(ptCursor + k + 1) * 3 + 2];
+
+        positions[segCursor * 3]     = ax;
+        positions[segCursor * 3 + 1] = ay;
+        positions[segCursor * 3 + 2] = az;
+        positions[(segCursor + 1) * 3]     = bx;
+        positions[(segCursor + 1) * 3 + 1] = by;
+        positions[(segCursor + 1) * 3 + 2] = bz;
+
+        // direction-based color (absolute tangent components)
+        const dx = bx - ax;
+        const dy = by - ay;
+        const dz = bz - az;
+        const len = Math.hypot(dx, dy, dz) || 1;
+        const cr = Math.abs(dx) / len;
+        const cg = Math.abs(dy) / len;
+        const cb = Math.abs(dz) / len;
+        colors[segCursor * 3]     = cr;
+        colors[segCursor * 3 + 1] = cg;
+        colors[segCursor * 3 + 2] = cb;
+        colors[(segCursor + 1) * 3]     = cr;
+        colors[(segCursor + 1) * 3 + 1] = cg;
+        colors[(segCursor + 1) * 3 + 2] = cb;
+
+        segCursor += 2;
+      }
+      ptCursor += n;
+    }
+
+    // 라벨 배치용 중심점.  bounding sphere center 보다 streamline 분포에
+     // 가까운 평균 정점 위치를 쓴다 — 곡선이 한쪽으로 치우치면 bbox 중심은
+     // 빈 공간에 떨어지지만 mean 은 fiber 위에 자연스럽게 앉는다.
+    let cx = 0, cy = 0, cz = 0;
+    const N = positions.length / 3;
+    for (let i = 0; i < positions.length; i += 3) {
+      cx += positions[i];
+      cy += positions[i + 1];
+      cz += positions[i + 2];
+    }
+    const centroid = new THREE.Vector3(cx / N, cy / N, cz / N);
+
+    bundles.push({
+      id: h.id,
+      positions,
+      colors,
+      fallbackColor: new THREE.Color(h.color[0], h.color[1], h.color[2]),
+      centroid,
+    });
+  }
+  return bundles;
+}
+
+export function TractBundles() {
+  const showTracts = useBrainStore((s) => s.showTracts);
+  const showLabels = useBrainStore((s) => s.showLabels);
+  const tractBundleVisibility = useBrainStore((s) => s.tractBundleVisibility);
+  const selectedRegionId = useBrainStore((s) => s.selectedRegion?.id ?? null);
+  const highlightedBundleId = useBrainStore((s) => s.highlightedBundleId);
+  const [bundles, setBundles] = useState<ParsedBundle[] | null>(null);
+  const [manifest, setManifest] = useState<TractsManifest | null>(null);
+
+  useEffect(() => {
+    if (!showTracts) return;
+    if (bundles) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [binRes, jsonRes] = await Promise.all([
+          fetch('/meshes/tracts.bin'),
+          fetch('/meshes/tracts.json'),
+        ]);
+        if (!binRes.ok || !jsonRes.ok) throw new Error('tracts asset missing');
+        const buf = await binRes.arrayBuffer();
+        const meta = (await jsonRes.json()) as TractsManifest;
+        if (cancelled) return;
+        setBundles(parseTracts(buf));
+        setManifest(meta);
+      } catch (err) {
+        console.warn('[TractBundles] load failed:', err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [showTracts, bundles]);
+
+  // Build one LineSegments2 per bundle.  Reuse across renders — only
+  // material.opacity changes when selection toggles.
+  const segments = useMemo(() => {
+    if (!bundles) return null;
+    return bundles.map((b) => {
+      const geom = new LineSegmentsGeometry();
+      geom.setPositions(b.positions);
+      geom.setColors(b.colors);
+      const mat = new LineMaterial({
+        vertexColors: true,
+        // 픽셀 단위 두께. 너무 굵으면 화면 가득 차서 형태가 뭉개지고,
+        // 너무 얇으면 직전 LineSegments 와 다를 게 없음. 1.5 가 균형점.
+        linewidth: 1.5,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        toneMapped: false,
+        blending: THREE.AdditiveBlending,
+        worldUnits: false,
+      });
+      const seg = new LineSegments2(geom, mat);
+      seg.frustumCulled = false;
+      seg.computeLineDistances();
+      seg.renderOrder = 4;
+      return { id: b.id, object: seg, material: mat, centroid: b.centroid };
+    });
+  }, [bundles]);
+
+  // LineMaterial needs the framebuffer resolution to compute screen-space
+  // line width.  Track canvas size and update each material's resolution
+  // uniform whenever it changes.
+  const size = useThree((s) => s.size);
+  useEffect(() => {
+    if (!segments) return;
+    for (const s of segments) s.material.resolution.set(size.width, size.height);
+  }, [segments, size.width, size.height]);
+
+  // Manifest carries the human-readable bundle metadata; the raw bundles
+  // already hold rendering data, so the manifest is currently consumed only
+  // by the UI side — keep the variable referenced so the hook stays alive.
+  void manifest;
+
+  // 강조 우선순위: 번들 자체를 사용자가 focus 했으면 그걸 hot, 다른 모든
+  // 번들 dim. 그 다음 region 선택 → bundlesForRegion. 둘 다 아니면 균등.
+  const { hotSet, hasHighlight } = useMemo(() => {
+    if (highlightedBundleId) {
+      return { hotSet: new Set([highlightedBundleId]), hasHighlight: true };
+    }
+    const fromRegion = bundlesForRegion(selectedRegionId);
+    return { hotSet: fromRegion, hasHighlight: fromRegion.size > 0 };
+  }, [highlightedBundleId, selectedRegionId]);
+
+  // selection / visibility 상태가 바뀌면 LineSegments2 객체는 재생성하지 말고
+  // material 의 opacity 만 in-place 갱신한다 — geometry 재할당은 대용량 자산
+  // 에서 비용이 크다.  (lint: 의도적으로 THREE 객체 내부 상태를 변경한다 —
+  // segments 참조 자체는 그대로 둔다.)
+  /* eslint-disable react-hooks/immutability */
+  useEffect(() => {
+    if (!segments) return;
+    for (const s of segments) {
+      const visible = tractBundleVisibility[s.id] ?? true;
+      const dimmed = hasHighlight && !hotSet.has(s.id);
+      const isHot = hasHighlight && hotSet.has(s.id);
+      s.object.visible = visible;
+      // additive blending 특성상 0.04 도 충분히 가시적, 0.85 는 "거의 켜짐".
+      s.material.opacity = dimmed ? 0.04 : isHot ? 0.85 : 0.55;
+    }
+  }, [segments, tractBundleVisibility, hasHighlight, hotSet]);
+  /* eslint-enable react-hooks/immutability */
+
+  if (!showTracts || !segments) return null;
+
+  return (
+    <group renderOrder={4}>
+      {segments.map((s) => (
+        <primitive key={s.id} object={s.object} />
+      ))}
+      {showLabels && segments.map((s) => {
+        const visible = tractBundleVisibility[s.id] ?? true;
+        if (!visible) return null;
+        // 라벨이 너무 많아 보이지 않도록: 강조 모드에선 부각 번들만, 비강조
+        // 모드에선 모두 표시. 부각된 번들은 emphasized 로 더 진하게.
+        const isHot = hasHighlight && hotSet.has(s.id);
+        if (hasHighlight && !isHot) return null;
+        const def = TRACT_BUNDLE_BY_ID[s.id];
+        if (!def) return null;
+        const swatch = `rgb(${Math.round(def.color[0] * 255)}, ${Math.round(def.color[1] * 255)}, ${Math.round(def.color[2] * 255)})`;
+        return (
+          <FacingLabel
+            key={`label-${s.id}`}
+            anchor={[s.centroid.x, s.centroid.y, s.centroid.z]}
+            color={swatch}
+            nameEn={def.nameEn}
+            nameKo={def.nameKo}
+            abbreviation={def.id}
+            emphasized={isHot}
+            distanceFactor={20}
+          />
+        );
+      })}
+    </group>
+  );
+}

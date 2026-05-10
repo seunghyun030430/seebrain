@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import type { BrainRegion, Connection } from '../../data/brain-regions'
 import { getRegionById } from '../../data/brain-regions'
 import { useBrainStore } from '../../stores/brain-store'
-import { explodedPosition } from '../../utils/explode'
+import { visualExplodedPosition } from '../../utils/explode'
+import { useSubcorticalPieceCenters } from '../../utils/subcortical-centers'
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
 const STRUCTURAL_COLOR = '#4dc7ff'
@@ -263,6 +264,7 @@ type ConnectionVisual = Connection & {
 
 export function ConnectionLines() {
   const { selectedRegion, regionActivations, explodeFactor } = useBrainStore()
+  const pieceCenters = useSubcorticalPieceCenters()
 
   const connections = useMemo<ConnectionVisual[]>(() => {
     if (!selectedRegion) return []
@@ -280,8 +282,18 @@ export function ConnectionLines() {
       return [{
         ...conn,
         points: createCurve(
-          explodedPosition(selectedRegion.position, explodeFactor),
-          explodedPosition(target.position, explodeFactor)
+          visualExplodedPosition(
+            selectedRegion.position,
+            selectedRegion.lobe,
+            explodeFactor,
+            pieceCenters.get(selectedRegion.id),
+          ),
+          visualExplodedPosition(
+            target.position,
+            target.lobe,
+            explodeFactor,
+            pieceCenters.get(target.id),
+          ),
         ),
         source: selectedRegion,
         target,
@@ -292,7 +304,7 @@ export function ConnectionLines() {
         speed,
       }]
     })
-  }, [explodeFactor, regionActivations, selectedRegion])
+  }, [explodeFactor, pieceCenters, regionActivations, selectedRegion])
 
   if (connections.length === 0) return null
 

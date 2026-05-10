@@ -8,7 +8,8 @@ import {
   NEUROTRANSMITTERS,
   TRANSMITTER_CLASS_COLOR,
 } from '../../data/neurotransmitters';
-import { explodedPosition } from '../../utils/explode';
+import { visualExplodedPosition } from '../../utils/explode';
+import { useSubcorticalPieceCenters } from '../../utils/subcortical-centers';
 
 /**
  * Tier C — canonical projection system animation.
@@ -61,12 +62,22 @@ interface PathGeom {
  *  with an ~40mm arch lift. speed scale = length / L_REF. */
 const L_REF = 10;
 
-// 분해(explode) 시 projection endpoint도 cortex/subcortex/region marker와
-// 동일한 radial push 공식(utils/explode.ts)을 적용해 region과 붙어 벌어진다.
-function regionPosition(id: string, explodeFactor: number): THREE.Vector3 | null {
+// 분해(explode) 시 projection endpoint는 해당 region의 시각 앵커와 동일 변위.
+// 피질은 반구 rigid 슬라이드, subcortical real mesh는 piece centroid 기반
+// radial push, 그 외 blob marker는 region.position radial push.
+function regionPosition(
+  id: string,
+  explodeFactor: number,
+  pieceCenters: Map<string, [number, number, number]>,
+): THREE.Vector3 | null {
   const r = BRAIN_REGIONS.find((x) => x.id === id);
   if (!r) return null;
-  const [x, y, z] = explodedPosition(r.position, explodeFactor);
+  const [x, y, z] = visualExplodedPosition(
+    r.position,
+    r.lobe,
+    explodeFactor,
+    pieceCenters.get(r.id),
+  );
   return new THREE.Vector3(x, y, z);
 }
 
@@ -90,14 +101,18 @@ function buildCurve(a: THREE.Vector3, b: THREE.Vector3): THREE.CatmullRomCurve3 
   return new THREE.CatmullRomCurve3([a, c1, c2, b], false, 'centripetal');
 }
 
-function buildPathGeoms(projections: Projection[], explodeFactor: number): PathGeom[] {
+function buildPathGeoms(
+  projections: Projection[],
+  explodeFactor: number,
+  pieceCenters: Map<string, [number, number, number]>,
+): PathGeom[] {
   const out: PathGeom[] = [];
   for (const p of projections) {
-    const src = regionPosition(p.sourceId, explodeFactor);
+    const src = regionPosition(p.sourceId, explodeFactor, pieceCenters);
     if (!src) continue;
     const color = transmitterColor(p.transmitter);
     for (const tid of p.targetIds) {
-      const tgt = regionPosition(tid, explodeFactor);
+      const tgt = regionPosition(tid, explodeFactor, pieceCenters);
       if (!tgt) continue;
       const curve = buildCurve(src, tgt);
       const radius = TUBE_RADIUS_BASE * (0.6 + 0.2 * p.strength);
@@ -130,7 +145,11 @@ export function ProjectionPaths() {
     return PROJECTIONS.filter((p) => p.transmitter === highlightedTransmitter);
   }, [highlightedTransmitter, activeOverlay]);
 
-  const paths = useMemo(() => buildPathGeoms(visible, explodeFactor), [visible, explodeFactor]);
+  const pieceCenters = useSubcorticalPieceCenters();
+  const paths = useMemo(
+    () => buildPathGeoms(visible, explodeFactor, pieceCenters),
+    [visible, explodeFactor, pieceCenters],
+  );
 
   // Active particle count per path, scaled with curve length.
   const activeCounts = useMemo(

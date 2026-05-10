@@ -1,0 +1,152 @@
+{
+  "schema": "tracts.bin/v1",
+  "source": "HCP1065 (Yeh 2022) — ICBM 2009a Nonlinear Asymmetric",
+  "license": "CC BY-SA 4.0",
+  "coordinateFrame": "MNI152 RAS, scene units = mm/10",
+  "bundles": [
+    {
+      "id": "CST",
+      "nameKo": "피질척수로",
+      "nameEn": "Corticospinal tract",
+      "color": [
+        0.95,
+        0.45,
+        0.3
+      ],
+      "numStreamlines": 1329,
+      "numPoints": 42528
+    },
+    {
+      "id": "AF",
+      "nameKo": "궁상다발",
+      "nameEn": "Arcuate fasciculus",
+      "color": [
+        0.4,
+        0.78,
+        1
+      ],
+      "numStreamlines": 1443,
+      "numPoints": 46176
+    },
+    {
+      "id": "IFOF",
+      "nameKo": "하전두후두다발",
+      "nameEn": "Inferior fronto-occipital fasciculus",
+      "color": [
+        0.55,
+        0.85,
+        0.45
+      ],
+      "numStreamlines": 1450,
+      "numPoints": 46400
+    },
+    {
+      "id": "ILF",
+      "nameKo": "하종다발",
+      "nameEn": "Inferior longitudinal fasciculus",
+      "color": [
+        0.95,
+        0.85,
+        0.3
+      ],
+      "numStreamlines": 1492,
+      "numPoints": 47744
+    },
+    {
+      "id": "UF",
+      "nameKo": "구상다발",
+      "nameEn": "Uncinate fasciculus",
+      "color": [
+        0.85,
+        0.55,
+        0.95
+      ],
+      "numStreamlines": 1373,
+      "numPoints": 43936
+    },
+    {
+      "id": "SLF",
+      "nameKo": "상종다발",
+      "nameEn": "Superior longitudinal fasciculus",
+      "color": [
+        0.3,
+        0.65,
+        0.95
+      ],
+      "numStreamlines": 1459,
+      "numPoints": 46688
+    },
+    {
+      "id": "CC",
+      "nameKo": "뇌량",
+      "nameEn": "Corpus callosum",
+      "color": [
+        0.95,
+        0.95,
+        0.95
+      ],
+      "numStreamlines": 1464,
+      "numPoints": 46848
+    },
+    {
+      "id": "AC",
+      "nameKo": "전교련",
+      "nameEn": "Anterior commissure",
+      "color": [
+        0.95,
+        0.85,
+        0.55
+      ],
+      "numStreamlines": 1472,
+      "numPoints": 47104
+    },
+    {
+      "id": "MdLF",
+      "nameKo": "중종다발",
+      "nameEn": "Middle longitudinal fasciculus",
+      "color": [
+        0.65,
+        0.45,
+        0.85
+      ],
+      "numStreamlines": 1230,
+      "numPoints": 39360
+    },
+    {
+      "id": "FAT",
+      "nameKo": "전두사상다발",
+      "nameEn": "Frontal aslant tract",
+      "color": [
+        0.95,
+        0.55,
+        0.55
+      ],
+      "numStreamlines": 1481,
+      "numPoints": 47392
+    },
+    {
+      "id": "EMC",
+      "nameKo": "극단외피",
+      "nameEn": "Extreme capsule",
+      "color": [
+        0.55,
+        0.65,
+        0.45
+      ],
+      "numStreamlines": 1439,
+      "numPoints": 46048
+    },
+    {
+      "id": "VOF",
+      "nameKo": "수직후두다발",
+      "nameEn": "Vertical occipital fasciculus",
+      "color": [
+        0.45,
+        0.95,
+        0.85
+      ],
+      "numStreamlines": 1415,
+      "numPoints": 45280
+    }
+  ]
+}

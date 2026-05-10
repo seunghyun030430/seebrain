@@ -7,6 +7,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { useBrainStore } from '../../stores/brain-store';
 import { bundlesForRegion, TRACT_BUNDLE_BY_ID } from '../../data/tract-bundles';
 import { FacingLabel } from './FacingLabel';
+import { useLowPoly } from '../../utils/perf-mode';
 
 /**
  * White-matter fiber bundles from the HCP1065 population-averaged
@@ -167,6 +168,7 @@ export function TractBundles() {
   const tractBundleVisibility = useBrainStore((s) => s.tractBundleVisibility);
   const selectedRegionId = useBrainStore((s) => s.selectedRegion?.id ?? null);
   const highlightedBundleId = useBrainStore((s) => s.highlightedBundleId);
+  const lowPoly = useLowPoly();
   const [bundles, setBundles] = useState<ParsedBundle[] | null>(null);
   const [manifest, setManifest] = useState<TractsManifest | null>(null);
 
@@ -217,9 +219,28 @@ export function TractBundles() {
       seg.frustumCulled = false;
       seg.computeLineDistances();
       seg.renderOrder = 4;
-      return { id: b.id, object: seg, material: mat, centroid: b.centroid };
+      // segCount = positions vertices / 2 (각 segment 는 2 정점).  lowpoly
+      // 모드에서 instanceCount 를 절반으로 줄여 GPU 부담 ↓ — streamline 은
+      // TRK 에서 거의 무작위 순서라 앞쪽 절반도 통계적으로 대표.
+      const segCount = b.positions.length / 6;
+      return { id: b.id, object: seg, material: mat, geometry: geom, centroid: b.centroid, segCount };
     });
   }, [bundles]);
+
+  // lowpoly toggle: 각 bundle 의 instanceCount 를 segCount 또는 segCount/2 로
+  // 갱신한다. 모바일·SwiftShader 에서 12 × 1.5k = 18k segment quad instance 가
+  // GPU 부담이 큼.
+  /* eslint-disable react-hooks/immutability */
+  useEffect(() => {
+    if (!segments) return;
+    for (const s of segments) {
+      const factor = lowPoly ? 0.5 : 1.0;
+      s.geometry.instanceCount = Math.max(2, Math.floor(s.segCount * factor));
+      // lowpoly 에선 약간 두껍게 — 줄어든 라인 수를 시각적 두께로 보정.
+      s.material.linewidth = lowPoly ? 1.8 : 1.5;
+    }
+  }, [segments, lowPoly]);
+  /* eslint-enable react-hooks/immutability */
 
   // LineMaterial needs the framebuffer resolution to compute screen-space
   // line width.  Track canvas size and update each material's resolution

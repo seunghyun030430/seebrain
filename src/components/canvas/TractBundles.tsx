@@ -209,10 +209,17 @@ export function TractBundles() {
         // 너무 얇으면 직전 LineSegments 와 다를 게 없음. 1.5 가 균형점.
         linewidth: 1.5,
         transparent: true,
-        opacity: 0.55,
+        // Normal alpha blend.  AdditiveBlending + Bloom 으로는 12 번들이
+        // 겹치는 영역에서 화면이 완전히 하얗게 blowout 되었다.  alpha blend
+        // 로 바꾸고 toneMapped:true 로 bloom 패스도 정상 톤매핑 통과.
+        opacity: 0.32,
+        // 솔리드/반투명 cortex 모드에서도 fiber 가 보여야 한다.  cortex 가
+        // depth 를 쓰면 그 뒤의 fiber 가 가려지는데, 시각화 목적상 fiber 는
+        // 항상 위에 보여주는 게 의도.  renderOrder=4 로 cortex 다음에 그리고
+        // depthTest 는 끈다.
+        depthTest: false,
         depthWrite: false,
-        toneMapped: false,
-        blending: THREE.AdditiveBlending,
+        toneMapped: true,
         worldUnits: false,
       });
       const seg = new LineSegments2(geom, mat);
@@ -278,8 +285,8 @@ export function TractBundles() {
       const dimmed = hasHighlight && !hotSet.has(s.id);
       const isHot = hasHighlight && hotSet.has(s.id);
       s.object.visible = visible;
-      // additive blending 특성상 0.04 도 충분히 가시적, 0.85 는 "거의 켜짐".
-      s.material.opacity = dimmed ? 0.04 : isHot ? 0.85 : 0.55;
+      // alpha blend 로 바뀌면서 값 재조정.  default 0.32, dim 0.05, hot 0.7.
+      s.material.opacity = dimmed ? 0.05 : isHot ? 0.7 : 0.32;
     }
   }, [segments, tractBundleVisibility, hasHighlight, hotSet]);
   /* eslint-enable react-hooks/immutability */

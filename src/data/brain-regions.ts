@@ -1,5 +1,12 @@
 // SeeBrain - 83 Primary Brain Regions Database
-// Coordinates: MNI152 space (mm), scaled to Three.js units (÷10)
+//
+// Coordinates: 원래 "MNI152" 로 라벨링됐지만 실제로는 fsaverage6
+// (FreeSurfer MNI305 / Talairach) cortex 위에 직접 큐레이션된 위치라
+// SeeBrain 의 reference frame (fsaverage RAS) 과 정합한다. MNI152 와는
+// ~1-2mm 어긋남.  새 region 을 추가할 땐 cortex GLB 위에 시각적으로
+// 맞추거나, 외부 MNI152 좌표를 들이려면 ingest 단계에서 MNI152→MNI305
+// affine 적용 후 저장.  자세한 건 wiki/decisions/002-coordinate-convention.md.
+// 단위: mm → scene units (÷10).
 // Colors: Based on Allen Brain Atlas color scheme
 
 export type Hemisphere = 'L' | 'R' | 'C';
@@ -20,7 +27,7 @@ export interface BrainRegion {
   abbreviation: string;
   lobe: Lobe;
   hemisphere: Hemisphere;
-  position: [number, number, number]; // MNI coords scaled
+  position: [number, number, number]; // fsaverage RAS, scene units (mm/10)
   size: [number, number, number];     // approximate dimensions
   color: string;
   functions: string[];

@@ -1,28 +1,57 @@
 ---
 type: concept
-aka: [coord systems, axis conventions, SCS, MNI RAS]
-updated: 2026-04-17
-last_confirmed: 2026-04-17
+aka: [coord systems, axis conventions, SCS, MNI RAS, fsaverage RAS]
+updated: 2026-05-11
+last_confirmed: 2026-05-11
 confidence: 0.95
-sources_count: 0
+sources_count: 1
+sources:
+  - "[[hcp1065-tractography]]"
+relations:
+  uses:
+    - "[[002-coordinate-convention]]"
 tags: [coordinates, transforms]
 ---
 
 # Coordinate Systems — 좌표계 정리
 
-뇌 3D 프로젝트에서 가장 버그가 많은 영역. SeeBrain에서 다루는 좌표계 4종과, 그 사이 변환 공식을 여기 모은다.
+뇌 3D 프로젝트에서 가장 버그가 많은 영역. SeeBrain에서 다루는 좌표계 5종과, 그 사이 변환 공식을 여기 모은다.
 
-## 1. MNI152 RAS — SeeBrain의 표준
+> **SeeBrain reference frame = fsaverage6 RAS (= MNI305).**
+> [[002-coordinate-convention|D002]] 의 2026-05-11 amendment 참조. 외부 자산
+> 이 다른 frame 이면 ingest 단계에서 affine 으로 정합한 뒤 저장하고, 런타임
+> 엔 모두 같은 frame 이라 가정한다. 시각적 차이는 ~1-2mm 수준이지만
+> tractography 처럼 길게 뻗는 fiber 에선 보인다.
 
-**Right / Anterior / Superior**. 대부분의 neuroimaging 템플릿 표준.
+## 1. fsaverage RAS / MNI305 — SeeBrain의 reference frame
+
+FreeSurfer fsaverage 시리즈가 사용하는 surface RAS.  fsaverage 가 MNI305
+(Talairach 1988 기반) 위에 정렬돼 있어 사실상 MNI305 RAS 와 동일.
 
 - +X = 오른쪽(right), 왼쪽은 −X
 - +Y = 앞쪽(anterior), 뒤쪽은 −Y
 - +Z = 위쪽(superior), 아래쪽은 −Z
-- 원점 ≈ 전교련(anterior commissure, AC)
+- 원점 ≈ 전교련(AC) 근처
 - 단위: mm
 
-SeeBrain은 여기서 **mm를 10으로 나눠** scene 단위로 씀 (브라우저에서 ±7 범위).
+SeeBrain은 여기서 **mm를 10으로 나눠** scene 단위로 씀 (브라우저에서 ±7~8 범위).
+
+## 1-bis. MNI152 RAS — 외부 자산이 자주 쓰는 frame
+
+ICBM 2009a Nonlinear Asymmetric (= MNI152, 152명 평균).  HCP1065 tractography·
+BIDS / fMRIPrep 결과물·대부분의 fMRI 분석 결과가 이 frame.
+
+MNI305 (fsaverage) 와는 **~1-2mm 평행이동 + 미세 회전** 만큼 어긋남 (Eickhoff/
+Lancaster 2007).  들이는 단계에서 inverse 적용:
+
+```
+M(MNI305 → MNI152) = [[ 0.9975, -0.0073,  0.0176, -0.0429],
+                       [ 0.0146,  1.0009, -0.0024,  1.5496],
+                       [-0.0130, -0.0093,  0.9971,  1.1840]]
+```
+
+`scripts/trk-to-tracts.mjs` 가 이 변환의 inverse 로 streamline 좌표를
+fsaverage frame 으로 가져옴.
 
 ## 2. Brainstorm SCS — Subject Coordinate System
 
@@ -75,7 +104,7 @@ p_mni_mm = M · p_scs_mm + T
 
 ## 3. FreeSurfer Tkr / Surface RAS
 
-FreeSurfer 네이티브 `.pial`, `.white` 등은 "tkrvox2ras" 또는 "surface RAS"에 있음. fsaverage의 경우 surface RAS가 사실상 MNI RAS와 같음 (fsaverage 자체가 MNI152 정렬이므로). 그래서 우리가 받은 [[gifti-format|GIfTI]] 좌표는 바로 MNI mm으로 취급 가능.
+FreeSurfer 네이티브 `.pial`, `.white` 등은 "tkrvox2ras" 또는 "surface RAS"에 있음. fsaverage 의 경우 surface RAS = MNI305 RAS (위 §1).  GIfTI 좌표를 그대로 SeeBrain reference frame 으로 쓸 수 있는 이유.
 
 ## 4. Three.js / R3F 기본 컨벤션
 
@@ -87,9 +116,9 @@ Three.js 자체는 축에 의미를 강요하지 않음. 그러나 관례:
 
 SeeBrain 이전 버전 (procedural 껍질 시절)은 `pos.setXYZ(i, x, z, -y)`로 좌표를 뒤섞어 Y=위, Z=뒤(=posterior)로 맞추고 있었음. 하지만 `brain-regions.ts`의 region 좌표는 MNI 직접이어서 **cortex와 region marker의 축이 서로 어긋나 있었음**. 리팩토링 전 버그였으나 procedural blob이 뭉뚝해서 눈에 띄지 않음.
 
-## SeeBrain의 선택: MNI Direct + Z-Up 카메라
+## SeeBrain의 선택: fsaverage RAS Direct + Z-Up 카메라
 
-[[002-coordinate-convention|D002]] 참고. 모든 데이터(cortex GLB, subcortical GLB, region 좌표)를 **MNI RAS 그대로** 사용, Three.js `camera.up = [0, 0, 1]`. 축 혼동 해소.
+[[002-coordinate-convention|D002]] 참고. 모든 데이터(cortex GLB, subcortical GLB, region 좌표, 들여온 외부 자산)를 **fsaverage6 RAS 로 통일** 사용, Three.js `camera.up = [0, 0, 1]`. 축 혼동 해소.
 
 ```tsx
 <Canvas camera={{
@@ -104,16 +133,29 @@ SeeBrain 이전 버전 (procedural 껍질 시절)은 `pos.setXYZ(i, x, z, -y)`�
 - Y = +는 전방(얼굴 쪽), −는 후방(뒤통수)
 - Z = +는 위
 
-## 구현 체크리스트
+## 자산별 frame 매트릭스 (2026-05-11 갱신)
 
-파이프라인에서 좌표 변환이 필요한 지점:
+런타임에 들어오는 모든 자산이 같은 frame 이라고 간주하기 위해, ingest 단계에서 변환을 끝내는 게 원칙.
 
-| 입력 | 출력 | 어디서 |
-|---|---|---|
-| fsaverage6 GIfTI (MNI mm) | scene units (mm/10) | `scripts/gifti-to-glb.mjs:scalePositions` — `×0.1` |
-| Brainstorm SCS (meters) | MNI mm | `scripts/extract-subcortical.py` — 위 공식 |
-| subcortical.json MNI mm | scene units | `scripts/gifti-to-glb.mjs:loadSubcortical` — `×0.1` |
-| Three.js camera/light | — | 그대로 MNI direct로 배치 |
+| 자산 | 원본 frame | ingest 시 변환 | 어디서 |
+|---|---|---|---|
+| `public/meshes/brain.glb` cortex pial/white | fsaverage6 RAS = MNI305 | `×0.1` (mm → scene units) | `scripts/gifti-to-glb.mjs:scalePositions` |
+| `data/brain-regions.ts` region 좌표 | "MNI152" 라벨이지만 cortex 와 매칭됨 → 사실상 fsaverage | `×0.1` | 큐레이션 시 cortex 위에 직접 찍음 |
+| `public/meshes/atlas.json` (DK 36) | fsaverage6 vertex index | (인덱스 기반, 좌표 변환 없음) | `parse-annot.mjs` |
+| Brainstorm SCS subcortical (meters) | SCS | SCS → MNI 매트릭스 + `×0.1` | `scripts/extract-subcortical.py` |
+| HCP1065 tractography (`tracts.bin`) | ICBM 2009a (= MNI152) | MNI152→MNI305 affine + voxel→RAS + `×0.1` | `scripts/trk-to-tracts.mjs` |
+| BIDS / fMRIPrep 산출 (예상) | MNI152 NLin 2009cAsym | MNI152→MNI305 affine + 자산별 단위 변환 | (TODO: 들일 때 작성) |
+| Three.js camera/light | — | 그대로 fsaverage frame 에 배치 | — |
+
+## 외부 자산 ingest 체크리스트
+
+새 자산을 들일 때:
+
+1. **Frame 확인**: 자산 메타·논문 supplementary·BIDS sidecar JSON 등에서 `space-XXX` 표기 확인
+2. **MNI152 native 면**: Eickhoff/Lancaster inverse 적용 (위 §1-bis 매트릭스)
+3. **fsaverage / MNI305 면**: 그대로
+4. **다른 stereotaxic (예: Talairach 1988 직접)**: case-by-case, 출처 페이지에 어떤 변환을 썼는지 wiki 에 기록
+5. **ingest 완료 후엔** 자산이 들어간 binary/json 의 메타에 "frame: fsaverage RAS" 임을 명시 (나중에 헷갈리지 않게)
 
 ## 참고
 

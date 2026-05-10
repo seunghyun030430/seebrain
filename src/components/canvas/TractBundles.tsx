@@ -169,7 +169,23 @@ export function TractBundles() {
   const selectedRegionId = useBrainStore((s) => s.selectedRegion?.id ?? null);
   const highlightedBundleId = useBrainStore((s) => s.highlightedBundleId);
   const hoveredBundleId = useBrainStore((s) => s.hoveredBundleId);
+  const setHoveredBundle = useBrainStore((s) => s.setHoveredBundle);
+  const setHighlightedBundle = useBrainStore((s) => s.setHighlightedBundle);
   const lowPoly = useLowPoly();
+  const raycaster = useThree((s) => s.raycaster);
+
+  // Line2 / LineSegments2 는 자체 raycast 메서드를 갖지만 raycaster 의
+  // params.Line2.threshold 가 0 (기본) 이면 어떤 점도 안 잡힌다.  scene unit
+  // 0.05 (= 0.5mm) 정도면 fiber 굵기 + 약간의 여유로 픽킹 자연스러움.
+  // (lint: 의도적으로 three 의 raycaster 내부 상태를 변경한다.)
+  /* eslint-disable react-hooks/immutability */
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const params = raycaster.params as any;
+    params.Line2 = params.Line2 ?? {};
+    params.Line2.threshold = 0.05;
+  }, [raycaster]);
+  /* eslint-enable react-hooks/immutability */
   const [bundles, setBundles] = useState<ParsedBundle[] | null>(null);
   const [manifest, setManifest] = useState<TractsManifest | null>(null);
 
@@ -301,7 +317,24 @@ export function TractBundles() {
   return (
     <group renderOrder={4}>
       {segments.map((s) => (
-        <primitive key={s.id} object={s.object} />
+        <primitive
+          key={s.id}
+          object={s.object}
+          onPointerOver={(e: { stopPropagation: () => void }) => {
+            e.stopPropagation();
+            setHoveredBundle(s.id);
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={() => {
+            setHoveredBundle(null);
+            document.body.style.cursor = 'auto';
+          }}
+          onClick={(e: { stopPropagation: () => void }) => {
+            e.stopPropagation();
+            // 3D 클릭 → 패널 클릭과 동일한 의미: focus 토글.
+            setHighlightedBundle(highlightedBundleId === s.id ? null : s.id);
+          }}
+        />
       ))}
       {showLabels && (() => {
         // 라벨 표시 정책 (12 번들이 모두 켜진 비강조 모드에선 화면 중앙이

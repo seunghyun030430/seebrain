@@ -64,7 +64,7 @@ public/meshes/
 
 ## Non-obvious rules (코드만으론 알 수 없는 것)
 
-- **좌표계는 MNI152 direct, 축 변환 없음.** X=right, Y=anterior, Z=superior, mm/10 스케일. `camera.up=[0,0,1]`. cortex GLB·region 좌표·카메라 모두 같은 frame. 옛 procedural 시절의 `setXYZ(x, z, -y)` 변환은 더 이상 쓰지 않음 ([decisions/002-coordinate-convention.md](wiki/decisions/002-coordinate-convention.md)).
+- **좌표계는 fsaverage6 RAS (FreeSurfer 가 MNI305 위에 만든 surface frame) 직접 사용, 축 변환 없음.** X=right, Y=anterior, Z=superior, mm/10 스케일. `camera.up=[0,0,1]`. cortex GLB·region 좌표·카메라 모두 같은 frame. **외부 MNI152 자산** (HCP1065 tractography, 향후 BIDS/fMRIPrep 결과물 등) 은 들이는 단계에서 Eickhoff/Lancaster MNI152→MNI305 affine 으로 fsaverage frame 에 맞춰 저장 (예: `scripts/trk-to-tracts.mjs`). 런타임엔 모든 자산이 같은 frame 이라고 간주, 그릴 때 변환 없음. 옛 procedural 시절의 `setXYZ(x, z, -y)` 변환은 더 이상 쓰지 않음 ([decisions/002-coordinate-convention.md](wiki/decisions/002-coordinate-convention.md)).
 - **GIfTI "GZipBase64Binary"는 zlib이지 gzip이 아니다.** `inflateSync` 사용. 헷갈리면 디코딩 전부 깨짐.
 - **FreeSurfer .annot 헤더**: vertex 블록 직후 int32는 `1`(플래그), 그 다음 `-2`가 버전.
 - **GLTFLoader는 attribute 이름을 소문자로 변환.** `_REGION` → `_region` 으로 읽어야 함.

@@ -20,6 +20,7 @@
 | [[desikan-killiany-atlas|Desikan-Killiany Atlas]] | 피질 36영역 파셀레이션. `.annot`으로 vertex별 라벨 제공 |
 | [[icbm152-brainstorm|ICBM152 / Brainstorm ASEG]] | Brainstorm이 배포하는 MNI ICBM152_2023b 템플릿 + 피질하 테셀레이션 |
 | [[fsaverage-family|fsaverage Family]] | fsaverage3~7, 해상도별 용도 비교 |
+| [[hcp1065-tractography|HCP1065 Tractography Atlas]] | 1,065 HCP 청년 평균 백질 streamline (Yeh 2022). MNI152 정렬, SeeBrain의 신경섬유다발 시각화 원천 |
 
 ### [[entities/neuroscience/README|neuroscience]] — 분자·세포·시스템 생리
 

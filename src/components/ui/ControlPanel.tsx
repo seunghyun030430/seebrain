@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useBrainStore, type CortexMode } from '../../stores/brain-store';
 import { LOBE_INFO, BRAIN_REGIONS } from '../../data/brain-regions';
+import { TRACT_BUNDLES } from '../../data/tract-bundles';
 import type { Lobe } from '../../data/brain-regions';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { NeurotransmitterPanel } from './NeurotransmitterPanel';
@@ -420,6 +421,12 @@ function AnatomyTab() {
     toggleWhiteMatter,
     showRegionMarkers,
     toggleRegionMarkers,
+    showTracts,
+    toggleTracts,
+    tractBundleVisibility,
+    toggleTractBundle,
+    highlightedBundleId,
+    setHighlightedBundle,
   } = useBrainStore();
 
   return (
@@ -432,6 +439,84 @@ function AnatomyTab() {
             value={showWhiteMatter}
             onToggle={toggleWhiteMatter}
           />
+          <CheckRow
+            label="신경섬유다발 (HCP1065)"
+            value={showTracts}
+            onToggle={toggleTracts}
+          />
+          {showTracts && (
+            <div
+              style={{
+                marginTop: 4,
+                marginLeft: 10,
+                paddingLeft: 8,
+                borderLeft: '1px solid rgba(232, 236, 245, 0.12)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}
+            >
+              {TRACT_BUNDLES.map((b) => {
+                const visible = tractBundleVisibility[b.id] ?? true;
+                const focused = highlightedBundleId === b.id;
+                const swatch = `rgb(${Math.round(b.color[0] * 255)}, ${Math.round(
+                  b.color[1] * 255
+                )}, ${Math.round(b.color[2] * 255)})`;
+                return (
+                  <div
+                    key={b.id}
+                    // 라벨 영역 클릭 → 포커스 토글 (관련 region 강조).
+                    // 가시성 토글은 우측 점 컨트롤로 분리.
+                    onClick={() => setHighlightedBundle(focused ? null : b.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '4px 6px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      fontSize: 11.5,
+                      background: focused ? `${swatch}22` : 'transparent',
+                      color: visible
+                        ? 'rgba(232, 236, 245, 0.78)'
+                        : 'rgba(232, 236, 245, 0.32)',
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                      <span
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 2,
+                          background: swatch,
+                          opacity: visible ? 1 : 0.3,
+                          boxShadow: focused ? `0 0 8px ${swatch}` : 'none',
+                        }}
+                      />
+                      <span>
+                        {b.nameKo} <span style={{ opacity: 0.55 }}>{b.id}</span>
+                      </span>
+                    </span>
+                    <span
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleTractBundle(b.id);
+                      }}
+                      title={visible ? '숨기기' : '표시'}
+                      style={{
+                        fontSize: 10,
+                        opacity: 0.6,
+                        padding: '0 4px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {visible ? '●' : '○'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </SectionFrame>
 

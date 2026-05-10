@@ -70,6 +70,16 @@ interface BrainState {
   cortexMode: CortexMode;
   showWhiteMatter: boolean;
   showRegionMarkers: boolean;
+  /** HCP1065 tractography master toggle.  실제 렌더링은 이 마스터가
+   *  켜진 상태 + 각 번들의 visibility가 true 일 때만. */
+  showTracts: boolean;
+  /** 번들별 가시성. tracts.json 의 id 와 1:1.  명시되지 않은 번들은
+   *  렌더링 시 true 로 간주한다 (새로 추가된 번들이 자동으로 보이도록). */
+  tractBundleVisibility: Record<string, boolean>;
+  /** 사용자가 패널에서 한 번들을 "포커스" 했을 때의 id.  region 선택보다
+   *  우선되어 해당 번들만 부각, 다른 번들은 dim, 관련 region 마커도 글로우.
+   *  null = 포커스 해제. 같은 번들 다시 클릭하면 토글로 해제. */
+  highlightedBundleId: string | null;
 
   // Sidebar tab — lifted into the store so shareable URL hash can restore it.
   activeTab: 'anatomy' | 'molecules' | 'imaging' | 'scenarios';
@@ -119,6 +129,10 @@ interface BrainState {
   setCortexMode: (mode: CortexMode) => void;
   toggleWhiteMatter: () => void;
   toggleRegionMarkers: () => void;
+  toggleTracts: () => void;
+  toggleTractBundle: (id: string) => void;
+  setAllTractBundles: (visible: boolean) => void;
+  setHighlightedBundle: (id: string | null) => void;
   setSimulating: (value: boolean) => void;
   setSimulationSpeed: (speed: number) => void;
   setActiveScenario: (scenario: string | null) => void;
@@ -160,6 +174,9 @@ export const useBrainStore = create<BrainState>()(
   cortexMode: 'solid',
   showWhiteMatter: false,
   showRegionMarkers: true,
+  showTracts: false,
+  tractBundleVisibility: {},
+  highlightedBundleId: null,
   isSimulating: false,
   simulationSpeed: 1,
   activeScenario: null,
@@ -233,6 +250,21 @@ export const useBrainStore = create<BrainState>()(
     set({ cortexMode: mode, transparencyMode: mode === 'xray' }),
   toggleWhiteMatter: () => set((s) => ({ showWhiteMatter: !s.showWhiteMatter })),
   toggleRegionMarkers: () => set((s) => ({ showRegionMarkers: !s.showRegionMarkers })),
+  toggleTracts: () => set((s) => ({ showTracts: !s.showTracts })),
+  toggleTractBundle: (id) => set((s) => ({
+    tractBundleVisibility: {
+      ...s.tractBundleVisibility,
+      // 명시 안 된 번들은 기본 true 로 간주 → 토글 시 false 로 떨어진다.
+      [id]: !(s.tractBundleVisibility[id] ?? true),
+    },
+  })),
+  setAllTractBundles: (visible) => set((s) => {
+    const next: Record<string, boolean> = {};
+    for (const k of Object.keys(s.tractBundleVisibility)) next[k] = visible;
+    return { tractBundleVisibility: next };
+  }),
+  setHighlightedBundle: (id) =>
+    set((s) => (s.highlightedBundleId === id ? s : { highlightedBundleId: id })),
   setSimulating: (value) => set({ isSimulating: value }),
   setSimulationSpeed: (speed) => set({ simulationSpeed: speed }),
   setActiveScenario: (scenario) => set({ activeScenario: scenario }),
@@ -272,6 +304,8 @@ export const useBrainStore = create<BrainState>()(
       cortexMode: state.cortexMode,
       showWhiteMatter: state.showWhiteMatter,
       showRegionMarkers: state.showRegionMarkers,
+      showTracts: state.showTracts,
+      tractBundleVisibility: state.tractBundleVisibility,
       showConnections: state.showConnections,
       showLabels: state.showLabels,
       explodeFactor: state.explodeFactor,

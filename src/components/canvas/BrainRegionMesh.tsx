@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import type { BrainRegion } from '../../data/brain-regions';
 import { useBrainStore } from '../../stores/brain-store';
 import { createRegionPatch } from '../../utils/brain-geometry';
-import { explodedPosition } from '../../utils/explode';
+import { visualExplodedPosition } from '../../utils/explode';
 import { FacingLabel } from './FacingLabel';
 import { SUBCORTICAL_REAL_MESH_IDS } from './Subcortical';
+import { regionsForBundle } from '../../data/tract-bundles';
 
 interface Props {
   region: BrainRegion;
@@ -20,6 +21,7 @@ export function BrainRegionMesh({ region }: Props) {
     hoveredRegion, visibleLobes, transparencyMode,
     regionActivations, showLabels, enterMesoView,
     highlightedTransmitter,
+    highlightedBundleId,
     explodeFactor,
   } = useBrainStore();
 
@@ -35,6 +37,13 @@ export function BrainRegionMesh({ region }: Props) {
     region.neurotransmitters.includes(highlightedTransmitter)
   );
   const anyTransmitterHighlighted = highlightedTransmitter !== null;
+  // 사용자가 패널에서 번들을 포커스하면, 그 번들이 anatomically 잇는 region
+  // 들이 글로우한다. transmitter 강조와 비슷한 동선 — 단지 트리거가
+  // 다를 뿐.  highlightedBundleId 가 null 이면 effects 모두 0.
+  const inFocusedBundle = useMemo(
+    () => (highlightedBundleId ? regionsForBundle(highlightedBundleId).has(region.id) : false),
+    [highlightedBundleId, region.id],
+  );
 
   const seed = useMemo(() => {
     let h = 0;
@@ -44,11 +53,12 @@ export function BrainRegionMesh({ region }: Props) {
 
   const geometry = useMemo(() => createRegionPatch(region.position, region.size, seed), [region.position, region.size, seed]);
 
-  // Exploded-view offset — radial push from origin, scaled exponentially
-  // with |region.position|. See utils/explode.ts for the shared formula.
+  // 분해도 변위 — 피질 region은 반구 rigid ±X 슬라이드를, 피질하/뇌간/소뇌는
+  // radial push를 따른다 (utils/explode.ts). ConnectionLines/ProjectionPaths도
+  // 동일 공식이라 marker·연결선·projection이 모두 같은 앵커로 벌어진다.
   const displayPos = useMemo(
-    () => explodedPosition(region.position, explodeFactor),
-    [region.position, explodeFactor],
+    () => visualExplodedPosition(region.position, region.lobe, explodeFactor),
+    [region.position, region.lobe, explodeFactor],
   );
 
   useFrame((state) => {
@@ -56,9 +66,12 @@ export function BrainRegionMesh({ region }: Props) {
     const mat = meshRef.current.material as THREE.MeshPhysicalMaterial;
     const t = state.clock.elapsedTime;
 
-    // Emissive intensity: transmitter overlay > activation pulse > idle.
+    // Emissive intensity: bundle focus > transmitter overlay > activation > idle.
     let targetEmissive: number;
-    if (usesTransmitter) {
+    if (inFocusedBundle) {
+      // 번들 포커스 펄스 — transmitter 보다 약간 느리고 따뜻하게.
+      targetEmissive = 0.65 + Math.sin(t * 1.8) * 0.18;
+    } else if (usesTransmitter) {
       // Gentle breathing pulse — slower than activation pulse so the eye
       // can distinguish "this region uses transmitter X" from "active now".
       targetEmissive = 0.55 + Math.sin(t * 2.2) * 0.15;
@@ -96,7 +109,11 @@ export function BrainRegionMesh({ region }: Props) {
   let opacity: number;
   let shouldRender = true;
 
-  if (usesTransmitter) {
+  if (inFocusedBundle) {
+    // Bundle 포커스: 해당 번들이 잇는 region 들을 transmitter 와 비슷한 톤으로
+    // 글로우.  cortical blob 는 평소엔 숨지만 여기선 켜진다.
+    opacity = isDeepStructure ? 0.92 : 0.45;
+  } else if (usesTransmitter) {
     // Transmitter overlay takes priority over idle visibility rules so
     // cortical regions (normally hidden) pop when they use the highlighted
     // transmitter.  Subcortical regions get an even stronger boost. Cortical

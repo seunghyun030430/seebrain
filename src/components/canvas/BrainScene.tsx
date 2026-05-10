@@ -10,6 +10,7 @@ import { Subcortical } from './Subcortical';
 import { ConnectionLines } from './ConnectionLines';
 import { MesoView } from './MesoView';
 import { ProjectionPaths } from './ProjectionPaths';
+import { TractBundles } from './TractBundles';
 import { useBrainStore } from '../../stores/brain-store';
 
 /**
@@ -47,6 +48,7 @@ function BrainModel() {
 
       <ConnectionLines />
       <ProjectionPaths />
+      <TractBundles />
     </group>
   );
 }

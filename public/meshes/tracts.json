@@ -2,7 +2,7 @@
   "schema": "tracts.bin/v1",
   "source": "HCP1065 (Yeh 2022) — ICBM 2009a Nonlinear Asymmetric",
   "license": "CC BY-SA 4.0",
-  "coordinateFrame": "MNI152 RAS, scene units = mm/10",
+  "coordinateFrame": "MNI305 RAS (MNI152→MNI305 affine 적용 후), scene units = mm/10",
   "bundles": [
     {
       "id": "CST",

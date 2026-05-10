@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom';
 import { BrainScene } from './components/canvas/BrainScene';
 import { InfoPanel } from './components/ui/InfoPanel';
+import { BundleInfoPanel } from './components/ui/BundleInfoPanel';
 import { ControlPanel } from './components/ui/ControlPanel';
 import { MesoOverlay } from './components/ui/MesoOverlay';
 import { DkHoverLabel } from './components/ui/DkHoverLabel';
@@ -94,6 +95,7 @@ function BrainView() {
       <BrainScene />
       <ControlPanel />
       <InfoPanel />
+      <BundleInfoPanel />
       <MesoOverlay />
       <DkHoverLabel />
       <StatusBar />

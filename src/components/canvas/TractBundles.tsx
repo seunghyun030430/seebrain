@@ -298,29 +298,39 @@ export function TractBundles() {
       {segments.map((s) => (
         <primitive key={s.id} object={s.object} />
       ))}
-      {showLabels && segments.map((s) => {
-        const visible = tractBundleVisibility[s.id] ?? true;
-        if (!visible) return null;
-        // 라벨이 너무 많아 보이지 않도록: 강조 모드에선 부각 번들만, 비강조
-        // 모드에선 모두 표시. 부각된 번들은 emphasized 로 더 진하게.
-        const isHot = hasHighlight && hotSet.has(s.id);
-        if (hasHighlight && !isHot) return null;
-        const def = TRACT_BUNDLE_BY_ID[s.id];
-        if (!def) return null;
-        const swatch = `rgb(${Math.round(def.color[0] * 255)}, ${Math.round(def.color[1] * 255)}, ${Math.round(def.color[2] * 255)})`;
-        return (
-          <FacingLabel
-            key={`label-${s.id}`}
-            anchor={[s.centroid.x, s.centroid.y, s.centroid.z]}
-            color={swatch}
-            nameEn={def.nameEn}
-            nameKo={def.nameKo}
-            abbreviation={def.id}
-            emphasized={isHot}
-            distanceFactor={20}
-          />
-        );
-      })}
+      {showLabels && (() => {
+        // 라벨 표시 정책 (12 번들이 모두 켜진 비강조 모드에선 화면 중앙이
+        // 라벨로 도배되므로 자동 stagger):
+        //   - 강조 모드 → 부각된 번들만
+        //   - 비강조 모드 + 보이는 번들 ≤ 2 → 모두 (사용자가 좁혀놓은 상태)
+        //   - 비강조 모드 + 보이는 번들 > 2 → 모두 숨김 (혼잡 방지)
+        const visibleCount = segments.filter(
+          (s) => tractBundleVisibility[s.id] ?? true,
+        ).length;
+        const showInIdle = !hasHighlight && visibleCount <= 2;
+        if (!hasHighlight && !showInIdle) return null;
+        return segments.map((s) => {
+          const visible = tractBundleVisibility[s.id] ?? true;
+          if (!visible) return null;
+          const isHot = hasHighlight && hotSet.has(s.id);
+          if (hasHighlight && !isHot) return null;
+          const def = TRACT_BUNDLE_BY_ID[s.id];
+          if (!def) return null;
+          const swatch = `rgb(${Math.round(def.color[0] * 255)}, ${Math.round(def.color[1] * 255)}, ${Math.round(def.color[2] * 255)})`;
+          return (
+            <FacingLabel
+              key={`label-${s.id}`}
+              anchor={[s.centroid.x, s.centroid.y, s.centroid.z]}
+              color={swatch}
+              nameEn={def.nameEn}
+              nameKo={def.nameKo}
+              abbreviation={def.id}
+              emphasized={isHot}
+              distanceFactor={20}
+            />
+          );
+        });
+      })()}
     </group>
   );
 }

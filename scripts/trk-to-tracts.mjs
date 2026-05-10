@@ -52,6 +52,50 @@ const OUT_JSON = join(OUT_DIR, 'tracts.json');
 
 const MM_TO_SCENE = 1 / 10;
 
+/**
+ * MNI152 → MNI305 (FreeSurfer fsaverage talairach RAS) 근사 affine.
+ *
+ * SeeBrain 의 cortex GLB 는 fsaverage6 GIfTI (FreeSurfer 가 MNI305 / Talairach
+ * 1988 에 등록한 표준 surface) 를 그대로 /10 스케일링한 것.  HCP1065
+ * tractography 는 ICBM 2009a Nonlinear Asymmetric (= MNI152) 공간이라
+ * 두 좌표계 사이에 ~1-2mm 시스템적 offset 이 있다 (특히 anteroposterior).
+ *
+ * Eickhoff & Zilles 의 표준 변환 (`mri_info` 가 출력하는 talairach.xfm 와 동일,
+ * Lancaster 2007):
+ *
+ *   M(MNI305 → MNI152) = [
+ *     [ 0.9975, -0.0073,  0.0176, -0.0429],
+ *     [ 0.0146,  1.0009, -0.0024,  1.5496],
+ *     [-0.0130, -0.0093,  0.9971,  1.1840],
+ *     [ 0,       0,       0,       1     ]]
+ *
+ * 우리는 그 inverse 가 필요 — streamline 점이 MNI152 → fsaverage(MNI305) 로
+ * 들어와야 cortex 와 매칭된다.  numpy 로 미리 inverse 계산한 값:
+ *
+ *   M_inv = [
+ *     [ 1.00251,  0.00731, -0.01762,  0.040 ],
+ *     [-0.01462,  0.99908,  0.00257, -1.555 ],
+ *     [ 0.01293,  0.00940,  1.00292, -1.171 ],
+ *     [ 0,        0,        0,        1     ]]
+ *
+ * 거의 항등 + (Y −1.55mm, Z −1.17mm) 평행이동.  IFOF 처럼 anteroposterior
+ * 로 길게 뻗는 fiber 가 cortex 앞을 살짝 넘던 시각 오차를 잡는다.
+ */
+const M152_TO_305 = [
+  [ 1.00251,  0.00731, -0.01762,  0.040 ],
+  [-0.01462,  0.99908,  0.00257, -1.555 ],
+  [ 0.01293,  0.00940,  1.00292, -1.171 ],
+];
+
+function applyMni152To305(x, y, z) {
+  const [a, b, c] = M152_TO_305;
+  return [
+    a[0] * x + a[1] * y + a[2] * z + a[3],
+    b[0] * x + b[1] * y + b[2] * z + b[3],
+    c[0] * x + c[1] * y + c[2] * z + c[3],
+  ];
+}
+
 // Bundle catalogue. `merge` lets a virtual bundle aggregate several TRK
 // files (used to combine SLF1/2/3 into a single SLF visual).  `unilateral`
 // flags bundles that ship as a single midline TRK without _L/_R split
@@ -152,10 +196,13 @@ function parseTrk(buf) {
       const y = view.getFloat32(off, true);     off += 4;
       const z = view.getFloat32(off, true);     off += 4;
 
-      // world (voxel-corner mm)  →  RAS mm
-      const rx = W[0] * x + W[1] * y + W[2]  * z + W[3];
-      const ry = W[4] * x + W[5] * y + W[6]  * z + W[7];
-      const rz = W[8] * x + W[9] * y + W[10] * z + W[11];
+      // world (voxel-corner mm)  →  RAS mm (MNI152 / ICBM 2009a)
+      const rx152 = W[0] * x + W[1] * y + W[2]  * z + W[3];
+      const ry152 = W[4] * x + W[5] * y + W[6]  * z + W[7];
+      const rz152 = W[8] * x + W[9] * y + W[10] * z + W[11];
+
+      // MNI152 → MNI305 (fsaverage 표준) 으로 시각 정합 보정
+      const [rx, ry, rz] = applyMni152To305(rx152, ry152, rz152);
 
       pts[i * 3 + 0] = rx * MM_TO_SCENE;
       pts[i * 3 + 1] = ry * MM_TO_SCENE;
@@ -383,7 +430,7 @@ async function main() {
     schema: 'tracts.bin/v1',
     source: 'HCP1065 (Yeh 2022) — ICBM 2009a Nonlinear Asymmetric',
     license: 'CC BY-SA 4.0',
-    coordinateFrame: 'MNI152 RAS, scene units = mm/10',
+    coordinateFrame: 'MNI305 RAS (MNI152→MNI305 affine 적용 후), scene units = mm/10',
     bundles: collected.map((b, i) => ({
       id: b.id,
       nameKo: b.nameKo,
